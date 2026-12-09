@@ -1,0 +1,15 @@
+{
+  "name": "expo-kana-reading",
+  "version": "1.0.0",
+  "description": "Hiragana reading of Japanese text containing kanji, from the iOS system dictionary",
+  "author": "Gaven Henry",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {},
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

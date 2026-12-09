@@ -89,6 +89,10 @@ jest.mock('react-native', () => ({
   },
 }));
 
+// The row mappers reach the native reading module; this suite's react-native mock has no
+// Platform for expo-modules-core to load against.
+jest.mock('expo-kana-reading', () => ({ readingOf: () => null }));
+
 jest.mock('../storageService', () => ({
   checkStorageLimit: jest.fn().mockReturnValue(false),
 }));

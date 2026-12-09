@@ -36,6 +36,9 @@ function infixClause(
   return { sql: parts.join(' OR '), params };
 }
 
+/** A candidate row also carries its stored reading, which the re-rank scores. */
+export type WithReading<R> = R & { norm_reading?: string | null };
+
 interface SearchConfig<R> {
   table: string;
   columns: string;
@@ -66,7 +69,7 @@ async function candidates<R extends { id: string }>(
     }
   };
   const order = `ORDER BY length(${cfg.exactCol}), "id"`;
-  const base = `SELECT ${cfg.columns} FROM "${cfg.table}"`;
+  const base = `SELECT ${cfg.columns}, norm_reading FROM "${cfg.table}"`;
   try {
     push(await db.getAllAsync<R>(`${base} WHERE ${cfg.exactCol} = ? ${order} LIMIT ${CAP_EXACT}`, [norm]));
     push(
@@ -94,8 +97,8 @@ export const searchSongs = (
   norm: string,
   tokens: readonly string[],
   dmetaTokens: readonly string[],
-): Promise<SongListRow[]> =>
-  candidates<SongListRow>(
+): Promise<WithReading<SongListRow>[]> =>
+  candidates<WithReading<SongListRow>>(
     db,
     {
       table: 'songs',
@@ -115,8 +118,8 @@ export const searchAlbums = (
   norm: string,
   tokens: readonly string[],
   dmetaTokens: readonly string[],
-): Promise<AlbumListRow[]> =>
-  candidates<AlbumListRow>(
+): Promise<WithReading<AlbumListRow>[]> =>
+  candidates<WithReading<AlbumListRow>>(
     db,
     {
       table: 'albums',
@@ -136,8 +139,8 @@ export const searchArtists = (
   norm: string,
   tokens: readonly string[],
   dmetaTokens: readonly string[],
-): Promise<ArtistListRow[]> =>
-  candidates<ArtistListRow>(
+): Promise<WithReading<ArtistListRow>[]> =>
+  candidates<WithReading<ArtistListRow>>(
     db,
     {
       table: 'artists',

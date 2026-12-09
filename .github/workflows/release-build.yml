@@ -1,6 +1,6 @@
 name: Release Build
 
-# Builds the Android APK and an unsigned iOS IPA for a pushed version tag and
+# Builds the Android APK and an unsigned iOS IPA for LiveContainer-style re-signing for a pushed version tag and
 # attaches them to that tag's GitHub Release (created here if it does not exist yet).
 
 on:
@@ -48,8 +48,12 @@ jobs:
           path: dist/*
 
   ios:
-    name: iOS unsigned IPA
+    name: iOS IPA for LiveContainer
     runs-on: macos-latest
+    env:
+      # Drops Siri, CarPlay and the Wi-Fi info entitlement: a re-signed build only has the
+      # host app's entitlements (see app.config.js).
+      SIDELOAD_BUILD: '1'
     steps:
       - uses: actions/checkout@v5
 
@@ -81,7 +85,7 @@ jobs:
           APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n 1)
           mkdir -p dist Payload
           cp -R "$APP" Payload/
-          zip -qry "dist/substreamer-${GITHUB_REF_NAME}-ios-unsigned.ipa" Payload
+          zip -qry "dist/substreamer-${GITHUB_REF_NAME}-ios-livecontainer.ipa" Payload
 
       - uses: actions/upload-artifact@v5
         with:

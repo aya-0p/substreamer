@@ -103,6 +103,7 @@ CREATE TABLE `albums` (
 	`norm_artist` text,
 	`dmeta_name` text,
 	`dmeta_artist` text,
+	`norm_reading` text,
 	`synced_at` integer
 );
 --> statement-breakpoint
@@ -182,7 +183,8 @@ CREATE TABLE `artists` (
 	`user_rating` integer,
 	`music_brainz_id` text,
 	`norm_name` text,
-	`dmeta_name` text
+	`dmeta_name` text,
+	`norm_reading` text
 );
 --> statement-breakpoint
 CREATE INDEX `idx_artists_sort` ON `artists` (`sort_title`,`id`);--> statement-breakpoint
@@ -1215,6 +1217,7 @@ CREATE TABLE `songs` (
 	`norm_artist` text,
 	`dmeta_title` text,
 	`dmeta_artist` text,
+	`norm_reading` text,
 	`synced_at` integer
 );
 --> statement-breakpoint

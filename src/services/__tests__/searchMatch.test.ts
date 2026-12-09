@@ -1,6 +1,7 @@
 import {
   normalize,
   normalizeArtist,
+  normalizeReading,
   tokenize,
   metaphoneKey,
   jaroWinkler,
@@ -10,6 +11,32 @@ import {
   CONFIDENT,
   REJECT,
 } from '../searchMatch';
+
+describe('normalize — kana', () => {
+  it('folds katakana to hiragana', () => {
+    expect(normalize('ヒカル')).toBe('ひかる');
+    expect(normalize('ガギグ')).toBe(normalize('かきく'));
+    expect(normalize('ヴァイオリン')).toBe('うぁいおりん');
+  });
+  it('leaves kanji alone', () => {
+    expect(normalize('宇多田ヒカル')).toBe('宇多田ひかる');
+  });
+  it('scores a hiragana query against katakana text as exact', () => {
+    expect(scoreField('ひかる', 'ヒカル').tier).toBe('exact');
+  });
+});
+
+describe('normalizeReading', () => {
+  it('normalizes a sortName that differs from the name', () => {
+    expect(normalizeReading('ウタダヒカル', normalize('宇多田ヒカル'))).toBe('うたたひかる');
+  });
+  it('is null when it adds nothing', () => {
+    expect(normalizeReading('Hey Jude', normalize('Hey Jude'))).toBeNull();
+    expect(normalizeReading('', 'x')).toBeNull();
+    expect(normalizeReading(undefined, 'x')).toBeNull();
+    expect(normalizeReading(null, 'x')).toBeNull();
+  });
+});
 
 describe('normalize', () => {
   it('folds accents + lowercases', () => {

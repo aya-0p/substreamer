@@ -8,7 +8,12 @@
  */
 import type { AlbumID3, ArtistID3, ArtistInfo2, Child, Playlist } from 'subsonic-api';
 
-import { metaphoneKeyFromNormalized, normalize, normalizeArtist } from '@/services/searchMatch';
+import {
+  metaphoneKeyFromNormalized,
+  normalize,
+  normalizeArtist,
+  normalizeReading,
+} from '@/services/searchMatch';
 
 import { albumSortKeys, artistSortTitle, playlistSortTitle, songSortKeys } from '../sortKeys';
 import type { Row } from './core';
@@ -104,6 +109,7 @@ export function songRow(c: Child, articles?: readonly string[]): Row {
     norm_artist: normArtist,
     dmeta_title: metaphoneKeyFromNormalized(normTitle),
     dmeta_artist: metaphoneKeyFromNormalized(normArtist),
+    norm_reading: normalizeReading(c.sortName, normTitle),
     ...starredKey(starredAt),
   };
 }
@@ -170,6 +176,7 @@ export function albumRow(a: AlbumID3, articles?: readonly string[]): Row {
     norm_artist: normArtist,
     dmeta_name: metaphoneKeyFromNormalized(normName),
     dmeta_artist: metaphoneKeyFromNormalized(normArtist),
+    norm_reading: normalizeReading(a.sortName, normName),
     ...starredKey(starredAt),
   };
 }
@@ -207,6 +214,7 @@ export function artistRow(a: ArtistID3, articles?: readonly string[]): Row {
     music_brainz_id: str(a.musicBrainzId),
     norm_name: normName,
     dmeta_name: metaphoneKeyFromNormalized(normName),
+    norm_reading: normalizeReading(a.sortName, normName),
     ...starredKey(starredAt),
   };
 }

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4ddbf233-8996-4242-9fdd-84d1f3338f24",
+  "id": "ec3f12f7-e555-4d5c-8e46-ecc2a64e9c2b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "album_artists": {
@@ -710,6 +710,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "norm_reading": {
+          "name": "norm_reading",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "synced_at": {
           "name": "synced_at",
           "type": "integer",
@@ -1239,6 +1246,13 @@
         },
         "dmeta_name": {
           "name": "dmeta_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "norm_reading": {
+          "name": "norm_reading",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -8174,6 +8188,13 @@
         },
         "dmeta_artist": {
           "name": "dmeta_artist",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "norm_reading": {
+          "name": "norm_reading",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

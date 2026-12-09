@@ -96,6 +96,8 @@ export const songs = sqliteTable(
     normArtist: text('norm_artist'),
     dmetaTitle: text('dmeta_title'),
     dmetaArtist: text('dmeta_artist'),
+    // normalized sortName when it differs from the title — the kana reading of a kanji title
+    normReading: text('norm_reading'),
     // Epoch-ms of the last write of this row by ANY writer — `bulkUpsert` stamps it,
     // so a row written out-of-band can never look older than the sync run that
     // followed it. NULL = not written since the column shipped.
@@ -158,6 +160,8 @@ export const albums = sqliteTable(
     normArtist: text('norm_artist'),
     dmetaName: text('dmeta_name'),
     dmetaArtist: text('dmeta_artist'),
+    // normalized sortName when it differs from the name — the kana reading of a kanji name
+    normReading: text('norm_reading'),
     // See `songs.syncedAt` — same contract, stamped by the same `bulkUpsert` layer.
     syncedAt: integer('synced_at'),
   },
@@ -191,6 +195,8 @@ export const artists = sqliteTable(
     musicBrainzId: text('music_brainz_id'),
     normName: text('norm_name'),
     dmetaName: text('dmeta_name'),
+    // normalized sortName when it differs from the name — the kana reading of a kanji name
+    normReading: text('norm_reading'),
   },
   (t) => ({
     sortIdx: index('idx_artists_sort').on(t.sortTitle, t.id),

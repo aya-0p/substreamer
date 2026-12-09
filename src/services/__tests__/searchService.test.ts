@@ -626,6 +626,22 @@ describe('searchLibrary — data-state routing', () => {
     expect(mockSearch3).not.toHaveBeenCalled();
   });
 
+  it('keeps entries whose sortName reading matches a kana query (kanji or katakana names)', async () => {
+    mockSearchSongs.mockResolvedValue([
+      { ...localSong('s-kanji', '夜に駆ける'), sort_name: 'よるにかける' },
+      { ...localSong('s-other', '別の曲'), sort_name: null },
+    ]);
+    mockSearchAlbums.mockResolvedValue([
+      { id: 'al-kanji', name: '宇多田ヒカル', display_artist: null, sort_name: 'うただひかる' },
+    ] as any);
+    mockSearchArtists.mockResolvedValue([
+      { id: 'ar-kanji', name: '宇多田ヒカル', album_count: 1, cover_art: null, sort_name: 'ウタダヒカル', sort_title: 'x', starred: null, user_rating: null, artist_image_url: null, music_brainz_id: null },
+    ] as any);
+    expect((await searchLibrary('よるにかける')).songs.map((x) => x.id)).toEqual(['s-kanji']);
+    expect((await searchLibrary('うただひかる')).albums.map((x) => x.id)).toEqual(['al-kanji']);
+    expect((await searchLibrary('うただひかる')).artists.map((x) => x.id)).toEqual(['ar-kanji']);
+  });
+
   it('returns matching ARTISTS from the synced artist library (search3 parity)', async () => {
     // Local search must not hardcode `artists: []` — "pearl" has to return the
     // Pearl Jam artist row, not just albums + songs.
@@ -756,6 +772,32 @@ describe('findAlbum (voice album intent)', () => {
       { id: 'a-ten', name: 'Ten', display_artist: 'Pearl Jam' },
     ] as any);
     expect((await findAlbum('Ten', 'Pearl Jam'))?.id).toBe('a-ten');
+  });
+});
+
+describe('findAlbum with a sortName reading', () => {
+  it('finds a kanji album by its kana reading', async () => {
+    mockSearchAlbums.mockResolvedValue([
+      { id: 'a-kanji', name: '宇多田ヒカル', display_artist: null, sort_name: 'うただひかる' },
+    ] as any);
+    expect((await findAlbum('うただひかる'))?.id).toBe('a-kanji');
+  });
+});
+
+describe('performOfflineSearch with a sortName reading', () => {
+  it('finds a downloaded kanji song by its kana reading and a katakana song by hiragana', async () => {
+    offlineModeStore.setState({ offlineMode: true });
+    seedCache({
+      a1: {
+        name: 'Album',
+        tracks: [
+          { id: 'k1', title: '夜に駆ける', artist: 'YOASOBI', duration: 200, sortName: 'よるにかける' },
+          { id: 'k2', title: 'ヒカル', artist: 'Someone', duration: 200 },
+        ],
+      },
+    });
+    expect((await searchLibrary('よるにかける')).songs.map((x) => x.id)).toEqual(['k1']);
+    expect((await searchLibrary('ひかる')).songs.map((x) => x.id)).toEqual(['k2']);
   });
 });
 

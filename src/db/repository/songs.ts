@@ -6,6 +6,7 @@ import type { InternalDb } from '../client';
 import {
   songAlbumArtistRows,
   songArtistRows,
+  songCreditRows,
   songContributorRows,
   songGenreRows,
   songMoodRows,
@@ -303,6 +304,7 @@ export function upsertSongs(
       children: [
         { table: 'song_genres', parentCol: 'song_id', rows: songGenreRows },
         { table: 'song_artists', parentCol: 'song_id', rows: songArtistRows },
+        { table: 'song_credits', parentCol: 'song_id', rows: songCreditRows },
         { table: 'song_album_artists', parentCol: 'song_id', rows: songAlbumArtistRows },
         { table: 'song_contributors', parentCol: 'song_id', rows: songContributorRows },
         { table: 'song_moods', parentCol: 'song_id', rows: songMoodRows },

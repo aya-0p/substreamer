@@ -46,6 +46,9 @@ import {
 } from '../services/detailFetchService';
 import { getDb } from '../store/persistence/db';
 import { getArtistBase } from '../db/repository/details';
+import { getCreditArtist, listCreditArtistAlbums } from '../db/repository/creditArtists';
+import { normalize } from '../services/searchMatch';
+import { creditKeyOfId, mergeById } from '../utils/artistCredits';
 import { subscribeDetailChanged } from '../db/detailNotifier';
 import { layoutPreferencesStore } from '../store/layoutPreferencesStore';
 import { moreOptionsStore } from '../store/moreOptionsStore';
@@ -80,6 +83,9 @@ export function ArtistDetailScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  // A split artist with no server artist behind it: its songs and albums come from the local
+  // credits, and nothing server-backed (star, bio, similar artists, top songs) applies.
+  const creditKey = id ? creditKeyOfId(id) : null;
   const starred = useIsStarred('artist', id ?? '');
 
   const handleToggleStar = useCallback(() => {
@@ -120,14 +126,30 @@ export function ArtistDetailScreen() {
       return;
     }
     let alive = true;
-    const read = () =>
-      getArtistBase(db, id).then((d) => {
-        if (!alive || !d) return;
-        setArtist({ ...d.artist, album: d.albums } as ArtistWithAlbumsID3);
-        // Presence is the repository's rule (albums present, or a known-empty artist) —
-        // never "the row exists", which is true for everything after a list sync.
-        setHasCache(true);
-      });
+    const readCredit = async (key: string) => {
+      const [row, albums] = await Promise.all([getCreditArtist(db, key), listCreditArtistAlbums(db, key)]);
+      if (!alive || !row) return;
+      setArtist({
+        id,
+        name: row.name ?? '',
+        albumCount: albums.length,
+        coverArt: row.cover_art ?? undefined,
+        album: albums,
+      } as ArtistWithAlbumsID3);
+      setHasCache(true);
+    };
+    const readServer = async () => {
+      const d = await getArtistBase(db, id);
+      if (!alive || !d) return;
+      // Albums holding a song that names this artist alongside others join the server's.
+      const albums = mergeById(d.albums, await listCreditArtistAlbums(db, normalize(d.artist.name ?? '')));
+      if (!alive) return;
+      setArtist({ ...d.artist, albumCount: albums.length, album: albums } as ArtistWithAlbumsID3);
+      // Presence is the repository's rule (albums present, or a known-empty artist) —
+      // never "the row exists", which is true for everything after a list sync.
+      setHasCache(true);
+    };
+    const read = () => (creditKey ? readCredit(creditKey) : readServer());
     read()
       .catch(() => { /* treat a read failure as a miss → server fetch */ })
       .finally(() => { if (alive) setCacheChecked(true); });
@@ -136,7 +158,7 @@ export function ArtistDetailScreen() {
       alive = false;
       unsub();
     };
-  }, [id]);
+  }, [id, creditKey]);
 
   // The other three parts load independently — `useDetailFetch` only calls `load` on a
   // base MISS, so routing them through it would leave them unfetched for every artist we
@@ -144,6 +166,11 @@ export function ArtistDetailScreen() {
   // `error`, which would blank a screen that has already rendered its albums.
   useEffect(() => {
     if (!id) return;
+    if (creditKey) {
+      // Nothing to fetch: let the play buttons stand without waiting for top songs.
+      setTopSongsSettled(true);
+      return;
+    }
     let alive = true;
     const force = refreshNonce > 0;
     void fetchArtistInfo(id, { force })
@@ -164,7 +191,7 @@ export function ArtistDetailScreen() {
       .catch(() => { /* section stays absent */ })
       .finally(() => { if (alive) setTopSongsSettled(true); });
     return () => { alive = false; };
-  }, [id, refreshNonce]);
+  }, [id, creditKey, refreshNonce]);
 
   /* ---- Header right: more options button ---- */
   useEffect(() => {
@@ -173,7 +200,7 @@ export function ArtistDetailScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={styles.headerRight}>
-          {!offlineMode && (
+          {!offlineMode && !creditKey && (
             <Pressable onPress={handleToggleStar} hitSlop={8} style={styles.starButton}>
               <Ionicons
                 name={starred ? 'heart' : 'heart-outline'}
@@ -191,10 +218,12 @@ export function ArtistDetailScreen() {
         </View>
       ),
     });
-  }, [artist, navigation, colors.textPrimary, colors.red, starred, offlineMode, handleToggleStar]);
+  }, [artist, navigation, colors.textPrimary, colors.red, starred, offlineMode, creditKey, handleToggleStar]);
 
   /* ---- Data fetching ---- */
   const load = useCallback(async (artistId: string, isRefresh: boolean) => {
+    // A split artist has no server record: not in the local credits means not found.
+    if (creditKeyOfId(artistId) !== null) return t('artistNotFound');
     // Base only. The other three parts have their own effect; a pull bumps the nonce so
     // they re-run forced. `force` here is the local-row bypass — it deliberately does NOT
     // re-resolve the bio, which would re-hammer MusicBrainz on every pull.
@@ -325,7 +354,7 @@ export function ArtistDetailScreen() {
             <ShufflePlayButton
               disabled={artistPlayMode === 'topSongs' && !topSongsSettled}
               onPress={() => {
-                if (artistPlayMode === 'allSongs') {
+                if (artistPlayMode === 'allSongs' || creditKey) {
                   playAllByArtist(artist.id, artist.name, true);
                 } else if (topSongs.length > 1) {
                   const shuffled = shuffleArray(topSongs);
@@ -338,7 +367,7 @@ export function ArtistDetailScreen() {
             <PlayAllButton
               disabled={artistPlayMode === 'topSongs' && !topSongsSettled}
               onPress={() => {
-                if (artistPlayMode === 'allSongs') {
+                if (artistPlayMode === 'allSongs' || creditKey) {
                   playAllByArtist(artist.id, artist.name, false);
                 } else if (topSongs.length > 0) {
                   playTrack(topSongs[0], topSongs);
@@ -508,7 +537,7 @@ export function ArtistDetailScreen() {
     <>
       {Platform.OS === 'ios' && artist && (
         <Stack.Toolbar placement="right">
-          {!offlineMode && (
+          {!offlineMode && !creditKey && (
             <Stack.Toolbar.Button
               icon={starred ? 'heart.fill' : 'heart'}
               onPress={handleToggleStar}

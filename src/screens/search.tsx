@@ -33,6 +33,7 @@ import { getDb } from '../store/persistence/db';
 import { offlineModeStore } from '../store/offlineModeStore';
 import { recentSearchStore } from '../store/recentSearchStore';
 import { searchStore } from '../store/searchStore';
+import { artistPath } from '../utils/artistCredits';
 
 /* ------------------------------------------------------------------ */
 /*  Section data types                                                */
@@ -224,7 +225,7 @@ export function SearchScreen() {
               artist={item.data}
               onPress={() => {
                 recordCurrent();
-                router.push(`/artist/${item.data.id}`);
+                router.push(artistPath(item.data.id));
               }}
             />
           );

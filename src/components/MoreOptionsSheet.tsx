@@ -71,6 +71,7 @@ import { bumpDetailChanged } from '../db/detailNotifier';
 import { runWithOverlay } from '../store/processingOverlayStore';
 import { canUserShare, supports } from '../services/serverCapabilityService';
 import { setRatingStore } from '../store/setRatingStore';
+import { creditKeyOfId } from '../utils/artistCredits';
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -635,8 +636,10 @@ export function MoreOptionsSheet() {
   }
 
   const offline = offlineModeStore.getState().offlineMode;
-  const starrable = !offline && isStarrable(entity);
-  const showRating = !offline && isRatable(entity) && (
+  // A split artist with no server artist behind it: nothing server-backed applies to it.
+  const isCreditArtist = entity.type === 'artist' && creditKeyOfId(entity.item.id) !== null;
+  const starrable = !offline && isStarrable(entity) && !isCreditArtist;
+  const showRating = !offline && !isCreditArtist && isRatable(entity) && (
     entity.type === 'song' || supports('albumArtistRating')
   );
   const showArtistLink = !offline && hasArtistLink(entity);
@@ -671,11 +674,11 @@ export function MoreOptionsSheet() {
     songDownloadStatus === 'none';
   const showDelete = !offline && canDeletePlaylist(entity);
   const isVA = entity?.type === 'artist' && isVariousArtists(entity.item.name);
-  const showSaveTopSongsPlaylist = !offline && entity?.type === 'artist' && !isVA;
-  const showPlaySimilarArtistsMix = !offline && canPlaySimilarArtistsMix(entity) && !isVA;
+  const showSaveTopSongsPlaylist = !offline && entity?.type === 'artist' && !isVA && !isCreditArtist;
+  const showPlaySimilarArtistsMix = !offline && canPlaySimilarArtistsMix(entity) && !isVA && !isCreditArtist;
   const showPlayMoreByArtist = canPlayMoreByArtist(entity) && !isVA;
-  const showSetMbid = (entity?.type === 'artist' || entity?.type === 'album') && !isVA;
-  const showScrobbleExclusion = canExcludeFromScrobbling(entity);
+  const showSetMbid = (entity?.type === 'artist' || entity?.type === 'album') && !isVA && !isCreditArtist;
+  const showScrobbleExclusion = canExcludeFromScrobbling(entity) && !isCreditArtist;
 
   return (
     <>

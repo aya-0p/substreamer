@@ -128,6 +128,7 @@ export const MODEL_TABLES: readonly string[] = [
   'song_album_artists',
   'song_artists',
   'song_contributors',
+  'song_credits',
   'song_genres',
   'song_moods',
   // Lyrics are server-derived metadata keyed by a server-scoped song id, so logout must

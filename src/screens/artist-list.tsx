@@ -5,14 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { ArtistListView, type ArtistLayout } from '../components/ArtistListView';
 import { useFetchOnHydrated } from '../hooks/useFetchOnHydrated';
 import { onPullToRefresh } from '../services/dataSyncService';
+import { artistListRowToArtistID3, countArtists } from '../db/repository/artists';
 import {
-  artistCursorOf,
-  artistListRowToArtistID3,
-  countArtists,
-  listArtists,
-  listArtistsBefore,
-  type ArtistListRow,
-} from '../db/repository/artists';
+  creditArtistCursorOf,
+  listBrowseArtists,
+  listBrowseArtistsBefore,
+  type CreditArtistRow,
+} from '../db/repository/creditArtists';
 import { type Cursor } from '../db/repository/core';
 import {
   listAllStarredArtists,
@@ -48,7 +47,7 @@ function KeysetArtistList({
   layout: ArtistLayout;
   contentInsetTop: number;
 }) {
-  const [rows, setRows] = useState<ArtistListRow[]>([]);
+  const [rows, setRows] = useState<CreditArtistRow[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [seekTick, setSeekTick] = useState(0);
@@ -75,13 +74,13 @@ function KeysetArtistList({
     try {
       const db = getDb();
       if (!db) return;
-      const page = await listArtists(db, { cursor: null, limit: PAGE });
+      const page = await listBrowseArtists(db, { cursor: null, limit: PAGE });
       // A newer load superseded this one — its rows belong to a window that is gone.
       if (gen !== loadGenRef.current) return;
       atLibraryStartRef.current = true;
       cursorRef.current = page.nextCursor;
       doneRef.current = !page.nextCursor;
-      prevCursorRef.current = page.rows.length > 0 ? artistCursorOf(page.rows[0]) : null;
+      prevCursorRef.current = page.rows.length > 0 ? creditArtistCursorOf(page.rows[0]) : null;
       setRows(page.rows);
     } finally {
       busyRef.current = false;
@@ -97,7 +96,7 @@ function KeysetArtistList({
     try {
       const db = getDb();
       if (!db) return;
-      const page = await listArtists(db, { cursor: cursorRef.current, limit: PAGE });
+      const page = await listBrowseArtists(db, { cursor: cursorRef.current, limit: PAGE });
       if (gen !== loadGenRef.current) return false;
       cursorRef.current = page.nextCursor;
       if (!page.nextCursor) doneRef.current = true;
@@ -116,7 +115,7 @@ function KeysetArtistList({
     try {
       const db = getDb();
       if (!db) return;
-      const page = await listArtistsBefore(db, { before, limit: PAGE });
+      const page = await listBrowseArtistsBefore(db, { before, limit: PAGE });
       if (gen !== loadGenRef.current) return;
       prevCursorRef.current = page.prevCursor;
       if (page.prevCursor === null) atLibraryStartRef.current = true;
@@ -132,13 +131,13 @@ function KeysetArtistList({
     try {
       const db = getDb();
       if (!db) return;
-      const page = await listArtists(db, { letter, limit: PAGE });
+      const page = await listBrowseArtists(db, { letter, limit: PAGE });
       // A newer seek superseded this one — same reasoning.
       if (gen !== loadGenRef.current) return;
       atLibraryStartRef.current = false;
       cursorRef.current = page.nextCursor;
       doneRef.current = !page.nextCursor;
-      prevCursorRef.current = page.rows.length > 0 ? artistCursorOf(page.rows[0]) : null;
+      prevCursorRef.current = page.rows.length > 0 ? creditArtistCursorOf(page.rows[0]) : null;
       setRows(page.rows);
       setSeekTick((t) => t + 1); // triggers scroll-to-top in ArtistListView
     } finally {
@@ -159,12 +158,12 @@ function KeysetArtistList({
       const db = getDb();
       if (!db) return false;
       const gen = (loadGenRef.current += 1);
-      const page = await listArtists(db, { cursor: null, limit: PAGE });
+      const page = await listBrowseArtists(db, { cursor: null, limit: PAGE });
       // A newer load superseded this one; it has already moved the list.
       if (gen !== loadGenRef.current) return true;
       cursorRef.current = page.nextCursor;
       doneRef.current = !page.nextCursor;
-      prevCursorRef.current = page.rows.length > 0 ? artistCursorOf(page.rows[0]) : null;
+      prevCursorRef.current = page.rows.length > 0 ? creditArtistCursorOf(page.rows[0]) : null;
       atLibraryStartRef.current = true;
       setRows(page.rows);
       setSeekTick((t) => t + 1);

@@ -614,6 +614,27 @@ export const songArtists = sqliteTable(
   (t) => ({ pk: primaryKey({ columns: [t.songId, t.pos] }) }),
 );
 
+// The individual artists a song names: its artist text split on commas, plus the text after
+// the first slash of its title (see `utils/artistCredits`). Derived from the song's own
+// fields at write time; `key` groups credits across songs, `sort_key` orders them.
+export const songCredits = sqliteTable(
+  'song_credits',
+  {
+    songId: text('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    pos: integer('pos').notNull(),
+    key: text('key').notNull(),
+    sortKey: text('sort_key').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.songId, t.pos] }),
+    keyIdx: index('idx_song_credits_key').on(t.key),
+    sortIdx: index('idx_song_credits_sort').on(t.sortKey, t.key),
+  }),
+);
+
 export const songAlbumArtists = sqliteTable(
   'song_album_artists',
   {

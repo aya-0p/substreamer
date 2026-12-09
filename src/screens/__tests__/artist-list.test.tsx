@@ -30,6 +30,7 @@ import type { ArtistID3 } from 'subsonic-api';
 
 import { ensureNormalizedSchema } from '../../db/createNormalizedTables';
 import { upsertArtists } from '../../db/repository/artists';
+import { upsertSongs } from '../../db/repository/songs';
 import { markStarredArtists } from '../../db/repository/favorites';
 import { getDb } from '../../store/persistence/db';
 import { favoritesStore } from '../../store/favoritesStore';
@@ -182,5 +183,19 @@ describe('ArtistListScreen — the favourites filter is name-ordered', () => {
     await waitFor(() => expect(latest().items).toHaveLength(2));
     // "Alpaca" → a…, "The Zebra" → zebra.
     expect(latest().items.map((a) => a.id)).toEqual(['quoted', 'the-b']);
+  });
+});
+
+describe('ArtistListScreen — split artists', () => {
+  it('lists one row per credited name, keyed by credit id', async () => {
+    db().runSync('DELETE FROM songs');
+    await upsertSongs(db(), [
+      { id: 's1', title: 'A/xx', artist: 'aa' },
+      { id: 's2', title: 'C/xx', artist: 'aa, bb' },
+    ] as never);
+    syncStatusStore.setState({ artistLibraryLastFetchedAt: 1, artistLibraryLoading: false });
+    render(<ArtistListScreen />);
+    await waitFor(() => expect(latest().items.length).toBeGreaterThan(0));
+    expect(latest().items.map((a) => a.id)).toEqual(['credit:aa', 'credit:bb', 'credit:xx']);
   });
 });

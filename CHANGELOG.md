@@ -1,5 +1,9 @@
 # Changelog
 
+## [8.1.15] - 2026-12-09
+
+- fix(ios): build the kana tokenizer locale from NSLocale
+
 ## [8.1.14] - 2026-12-09
 
 - feat(artists): split artists on commas and title slash, group songs per name

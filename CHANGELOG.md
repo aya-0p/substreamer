@@ -1,5 +1,9 @@
 # Changelog
 
+## [8.1.12] - 2026-12-09
+
+- fix(player): keep the lyrics tab available offline
+
 ## [8.1.11] - 2026-12-09
 
 - feat(ios): LiveContainer build without App ID capabilities

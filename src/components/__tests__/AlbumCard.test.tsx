@@ -1,7 +1,14 @@
 jest.mock('../../store/persistence/kvStorage', () => require('../../store/persistence/__mocks__/kvStorage'));
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
+
+const mockPlayAlbumSongs = jest.fn();
+const mockFirstSong = jest.fn();
+jest.mock('../../services/albumPlayback', () => ({
+  playAlbumSongs: (...a: unknown[]) => mockPlayAlbumSongs(...a),
+  firstSongOfAlbum: (...a: unknown[]) => mockFirstSong(...a),
+}));
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -47,7 +54,8 @@ jest.mock('../DownloadedIcon', () => {
 
 jest.mock('../LongPressable', () => {
   const { View } = require('react-native');
-  return { LongPressable: ({ children }: any) => <View>{children}</View> };
+  const { Pressable } = require('react-native');
+  return { LongPressable: ({ children, onPress }: any) => <Pressable testID="card" onPress={onPress}>{children}</Pressable> };
 });
 
 jest.mock('../StarRating', () => {
@@ -68,6 +76,8 @@ const album: AlbumID3 = {
 } as unknown as AlbumID3;
 
 beforeEach(() => {
+  mockFirstSong.mockResolvedValue(null);
+  mockPlayAlbumSongs.mockClear();
   musicCacheStore.setState({ cachedItems: {}, downloadQueue: [] } as any);
 });
 
@@ -111,5 +121,20 @@ describe('AlbumCard', () => {
     } as any);
     const { getByText } = render(<AlbumCard album={album} />);
     expect(getByText('DownloadedIcon:#FF9500')).toBeTruthy();
+  });
+
+  it('shows the album name until the song is known, then the song title and artist', async () => {
+    mockFirstSong.mockResolvedValueOnce({ id: 's1', title: 'Song Title', artist: 'Song Artist' });
+    const { getByText, findByText } = render(<AlbumCard album={album} />);
+    expect(getByText('Test Album')).toBeTruthy();
+    expect(await findByText('Song Title')).toBeTruthy();
+    expect(getByText('Song Artist')).toBeTruthy();
+  });
+
+  it('plays the album songs on tap instead of opening the album', () => {
+    const { getByTestId } = render(<AlbumCard album={album} />);
+    fireEvent.press(getByTestId('card'));
+    expect(mockPlayAlbumSongs).toHaveBeenCalledWith(album);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

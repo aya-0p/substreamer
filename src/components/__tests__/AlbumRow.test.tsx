@@ -3,6 +3,13 @@ jest.mock('../../store/persistence/kvStorage', () => require('../../store/persis
 import React from 'react';
 import { render } from '@testing-library/react-native';
 
+const mockPlayAlbumSongs = jest.fn();
+const mockFirstSong = jest.fn();
+jest.mock('../../services/albumPlayback', () => ({
+  playAlbumSongs: (...a: unknown[]) => mockPlayAlbumSongs(...a),
+  firstSongOfAlbum: (...a: unknown[]) => mockFirstSong(...a),
+}));
+
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -116,6 +123,8 @@ const album: AlbumID3 = {
 } as unknown as AlbumID3;
 
 beforeEach(() => {
+  mockFirstSong.mockResolvedValue(null);
+  mockPlayAlbumSongs.mockClear();
   mockStarred = false;
   mockRating = 0;
   musicCacheStore.setState({ cachedItems: {}, downloadQueue: [] } as any);
@@ -163,10 +172,18 @@ describe('AlbumRow', () => {
     expect(getByText('DownloadedIcon:#FF9500')).toBeTruthy();
   });
 
-  it('row press navigates to album route', () => {
+  it('row press plays the album songs instead of opening the album', () => {
     const { getByText } = render(<AlbumRow album={album} />);
     fireEvent.press(getByText('swipe-row-press'));
-    expect(mockPush).toHaveBeenCalledWith('/album/a1');
+    expect(mockPlayAlbumSongs).toHaveBeenCalledWith(album);
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('shows the song title and artist once the album song is known', async () => {
+    mockFirstSong.mockResolvedValueOnce({ id: 's1', title: 'Song Title', artist: 'Song Artist' });
+    const { findByText } = render(<AlbumRow album={album} />);
+    expect(await findByText('Song Title')).toBeTruthy();
+    expect(await findByText('Song Artist')).toBeTruthy();
   });
 
   it('right swipe action adds album to queue', () => {

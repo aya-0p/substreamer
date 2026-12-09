@@ -1,6 +1,7 @@
 import Ionicons from "@react-native-vector-icons/ionicons/static";
 import { useRouter } from 'expo-router';
 import { memo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { CachedImage } from './CachedImage';
@@ -10,7 +11,7 @@ import { useIsStarred } from '../hooks/useIsStarred';
 import { artistPath } from '../utils/artistCredits';
 import { useRating } from '../hooks/useRating';
 import { useTheme } from '../hooks/useTheme';
-import { type ArtistID3 } from '../services/subsonicService';
+import { type ArtistWithSongCount } from '../db/repository/artists';
 import { moreOptionsStore } from '../store/moreOptionsStore';
 
 const COVER_SIZE = 300;
@@ -19,10 +20,11 @@ export const ArtistCard = memo(function ArtistCard({
   artist,
   width,
 }: {
-  artist: ArtistID3;
+  artist: ArtistWithSongCount;
   width?: number;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const router = useRouter();
   const starred = useIsStarred('artist', artist.id);
   const rating = useRating(artist.id, artist.userRating);
@@ -66,9 +68,11 @@ export const ArtistCard = memo(function ArtistCard({
           style={[styles.albumCount, { color: colors.textSecondary }]}
           numberOfLines={1}
         >
-          {artist.albumCount === 1
-            ? '1 album'
-            : `${artist.albumCount} albums`}
+          {artist.songCount !== undefined
+            ? t('songCount', { count: artist.songCount })
+            : artist.albumCount === 1
+              ? '1 album'
+              : `${artist.albumCount} albums`}
         </Text>
       </View>
     </LongPressable>

@@ -1,5 +1,4 @@
 import Ionicons from "@react-native-vector-icons/ionicons/static";
-import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -7,10 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { CachedImage } from './CachedImage';
 import { RowMetaLine } from './RowMetaLine';
 import { SwipeableRow, type SwipeAction } from './SwipeableRow';
+import { useAlbumSong } from '../hooks/useAlbumSong';
 import { useDownloadStatus } from '../hooks/useDownloadStatus';
 import { useIsStarred } from '../hooks/useIsStarred';
 import { useRating } from '../hooks/useRating';
 import { useTheme } from '../hooks/useTheme';
+import { playAlbumSongs } from '../services/albumPlayback';
 import { addAlbumToQueue, toggleStar } from '../services/moreOptionsService';
 import { type AlbumID3 } from '../services/subsonicService';
 import { addToPlaylistStore } from '../store/addToPlaylistStore';
@@ -25,20 +26,20 @@ export const AlbumRow = memo(function AlbumRow({
   onPress,
 }: {
   album: AlbumID3;
-  /** Overrides the default tap action (navigate to the album). */
+  /** Overrides the default tap action (play the album's songs). */
   onPress?: () => void;
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const router = useRouter();
+  const song = useAlbumSong(album.id);
   const starred = useIsStarred('album', album.id);
   const downloadStatus = useDownloadStatus('album', album.id);
   const rating = useRating(album.id, album.userRating);
   const offlineMode = offlineModeStore((s) => s.offlineMode);
 
   const defaultOnPress = useCallback(() => {
-    router.push(`/album/${album.id}`);
-  }, [album.id, router]);
+    void playAlbumSongs(album);
+  }, [album]);
   const handlePress = onPress ?? defaultOnPress;
 
   const handleAddToQueue = useCallback(() => {
@@ -102,7 +103,7 @@ export const AlbumRow = memo(function AlbumRow({
               style={[styles.albumName, { color: colors.textPrimary }]}
               numberOfLines={1}
             >
-              {album.name}
+              {song?.title ?? album.name}
             </Text>
             {album.year != null && album.year > 0 && (
               <Text style={[styles.year, { color: colors.textSecondary }]}>
@@ -114,7 +115,7 @@ export const AlbumRow = memo(function AlbumRow({
             style={[styles.artistName, { color: colors.textSecondary }]}
             numberOfLines={1}
           >
-            {album.artist ?? t('unknownArtist')}
+            {song?.artist ?? album.artist ?? t('unknownArtist')}
           </Text>
           <View style={styles.meta}>
             <RowMetaLine

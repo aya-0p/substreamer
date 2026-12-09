@@ -11,7 +11,7 @@ import { useIsStarred } from '../hooks/useIsStarred';
 import { useRating } from '../hooks/useRating';
 import { useTheme } from '../hooks/useTheme';
 import { toggleStar } from '../services/moreOptionsService';
-import { type ArtistID3 } from '../services/subsonicService';
+import { type ArtistWithSongCount } from '../db/repository/artists';
 import { moreOptionsStore } from '../store/moreOptionsStore';
 import { offlineModeStore } from '../store/offlineModeStore';
 import { artistPath, creditKeyOfId } from '../utils/artistCredits';
@@ -22,7 +22,7 @@ export const ArtistRow = memo(function ArtistRow({
   artist,
   onPress,
 }: {
-  artist: ArtistID3;
+  artist: ArtistWithSongCount;
   /** Overrides the default tap action (navigate to the artist). */
   onPress?: () => void;
 }) {
@@ -87,7 +87,9 @@ export const ArtistRow = memo(function ArtistRow({
                     style={[styles.metaText, { color: colors.textSecondary }]}
                     numberOfLines={1}
                   >
-                    {t('albumCount', { count: artist.albumCount })}
+                    {artist.songCount !== undefined
+                      ? t('songCount', { count: artist.songCount })
+                      : t('albumCount', { count: artist.albumCount })}
                   </Text>
                 </>
               }

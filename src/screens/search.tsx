@@ -17,6 +17,7 @@ import { RecentSearches } from '../components/RecentSearches';
 import { SongRow } from '../components/SongRow';
 import { useTheme } from '../hooks/useTheme';
 import { getLocalTrackUri } from '../services/musicCacheService';
+import { playAlbumSongs } from '../services/albumPlayback';
 import { playTrack } from '../services/playerService';
 import { minDelay } from '../utils/stringHelpers';
 import {
@@ -235,7 +236,7 @@ export function SearchScreen() {
               album={item.data}
               onPress={() => {
                 recordCurrent();
-                router.push(`/album/${item.data.id}`);
+                void playAlbumSongs(item.data);
               }}
             />
           );

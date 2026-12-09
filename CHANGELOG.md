@@ -1,5 +1,9 @@
 # Changelog
 
+## [8.1.17] - 2026-12-10
+
+- feat: show and play songs instead of albums on cards and rows, count songs per artist
+
 ## [8.1.16] - 2026-12-09
 
 - fix(downloads): run queue items in parallel under a shared transfer cap

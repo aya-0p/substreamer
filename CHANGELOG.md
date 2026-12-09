@@ -1,5 +1,9 @@
 # Changelog
 
+## [8.1.13] - 2026-12-09
+
+- feat(search): match katakana by hiragana and kanji by sortName reading
+
 ## [8.1.12] - 2026-12-09
 
 - fix(player): keep the lyrics tab available offline

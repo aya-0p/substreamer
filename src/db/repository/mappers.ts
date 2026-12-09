@@ -12,8 +12,8 @@ import {
   metaphoneKeyFromNormalized,
   normalize,
   normalizeArtist,
-  normalizeReading,
 } from '@/services/searchMatch';
+import { readingOf } from '@/utils/kanaReading';
 
 import { albumSortKeys, artistSortTitle, playlistSortTitle, songSortKeys } from '../sortKeys';
 import type { Row } from './core';
@@ -109,7 +109,7 @@ export function songRow(c: Child, articles?: readonly string[]): Row {
     norm_artist: normArtist,
     dmeta_title: metaphoneKeyFromNormalized(normTitle),
     dmeta_artist: metaphoneKeyFromNormalized(normArtist),
-    norm_reading: normalizeReading(c.sortName, normTitle),
+    norm_reading: readingOf(c.title, c.sortName),
     ...starredKey(starredAt),
   };
 }
@@ -176,7 +176,7 @@ export function albumRow(a: AlbumID3, articles?: readonly string[]): Row {
     norm_artist: normArtist,
     dmeta_name: metaphoneKeyFromNormalized(normName),
     dmeta_artist: metaphoneKeyFromNormalized(normArtist),
-    norm_reading: normalizeReading(a.sortName, normName),
+    norm_reading: readingOf(a.name, a.sortName),
     ...starredKey(starredAt),
   };
 }
@@ -214,7 +214,7 @@ export function artistRow(a: ArtistID3, articles?: readonly string[]): Row {
     music_brainz_id: str(a.musicBrainzId),
     norm_name: normName,
     dmeta_name: metaphoneKeyFromNormalized(normName),
-    norm_reading: normalizeReading(a.sortName, normName),
+    norm_reading: readingOf(a.name, a.sortName),
     ...starredKey(starredAt),
   };
 }

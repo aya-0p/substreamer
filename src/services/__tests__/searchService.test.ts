@@ -1,3 +1,4 @@
+jest.mock('expo-kana-reading', () => ({ readingOf: jest.fn(() => null) }));
 jest.mock('../subsonicService');
 jest.mock('../../store/persistence/kvStorage', () => require('../../store/persistence/__mocks__/kvStorage'));
 jest.mock('../imageCacheService', () => ({
@@ -626,16 +627,16 @@ describe('searchLibrary — data-state routing', () => {
     expect(mockSearch3).not.toHaveBeenCalled();
   });
 
-  it('keeps entries whose sortName reading matches a kana query (kanji or katakana names)', async () => {
+  it('keeps entries whose stored reading matches a kana query (kanji or katakana names)', async () => {
     mockSearchSongs.mockResolvedValue([
-      { ...localSong('s-kanji', '夜に駆ける'), sort_name: 'よるにかける' },
-      { ...localSong('s-other', '別の曲'), sort_name: null },
+      { ...localSong('s-kanji', '夜に駆ける'), norm_reading: 'よるにかける' },
+      { ...localSong('s-other', '別の曲'), norm_reading: null },
     ]);
     mockSearchAlbums.mockResolvedValue([
-      { id: 'al-kanji', name: '宇多田ヒカル', display_artist: null, sort_name: 'うただひかる' },
+      { id: 'al-kanji', name: '宇多田ヒカル', display_artist: null, norm_reading: 'うたたひかる' },
     ] as any);
     mockSearchArtists.mockResolvedValue([
-      { id: 'ar-kanji', name: '宇多田ヒカル', album_count: 1, cover_art: null, sort_name: 'ウタダヒカル', sort_title: 'x', starred: null, user_rating: null, artist_image_url: null, music_brainz_id: null },
+      { id: 'ar-kanji', name: '宇多田ヒカル', album_count: 1, cover_art: null, sort_name: null, norm_reading: 'うたたひかる', sort_title: 'x', starred: null, user_rating: null, artist_image_url: null, music_brainz_id: null },
     ] as any);
     expect((await searchLibrary('よるにかける')).songs.map((x) => x.id)).toEqual(['s-kanji']);
     expect((await searchLibrary('うただひかる')).albums.map((x) => x.id)).toEqual(['al-kanji']);
@@ -778,7 +779,7 @@ describe('findAlbum (voice album intent)', () => {
 describe('findAlbum with a sortName reading', () => {
   it('finds a kanji album by its kana reading', async () => {
     mockSearchAlbums.mockResolvedValue([
-      { id: 'a-kanji', name: '宇多田ヒカル', display_artist: null, sort_name: 'うただひかる' },
+      { id: 'a-kanji', name: '宇多田ヒカル', display_artist: null, norm_reading: 'うたたひかる' },
     ] as any);
     expect((await findAlbum('うただひかる'))?.id).toBe('a-kanji');
   });
@@ -798,6 +799,18 @@ describe('performOfflineSearch with a sortName reading', () => {
     });
     expect((await searchLibrary('よるにかける')).songs.map((x) => x.id)).toEqual(['k1']);
     expect((await searchLibrary('ひかる')).songs.map((x) => x.id)).toEqual(['k2']);
+  });
+});
+
+describe('performOfflineSearch with the system reading', () => {
+  it('finds a downloaded kanji song with no sortName by its kana', async () => {
+    const native = jest.requireMock('expo-kana-reading') as { readingOf: jest.Mock };
+    native.readingOf.mockImplementation((t: string) => (t === '宇多田ヒカル' ? 'うただひかる' : null));
+    offlineModeStore.setState({ offlineMode: true });
+    seedCache({
+      a1: { name: 'Album', tracks: [{ id: 'u1', title: '宇多田ヒカル', artist: 'X', duration: 200 }] },
+    });
+    expect((await searchLibrary('うただひかる')).songs.map((x) => x.id)).toEqual(['u1']);
   });
 });
 

@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["ExpoKanaReadingModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.kanareading.ExpoKanaReadingModule"]
+  }
+}

@@ -18,6 +18,7 @@ import { songListRowToChild } from '../db/repository/songs';
 import { listPlaylistsByIds, playlistListRowToPlaylist } from '../db/repository/playlists';
 import { normalize, tokenize, metaphoneKey, scoreField, scoreCandidate, REJECT, CONFIDENT } from './searchMatch';
 import { getGenreNames } from '../utils/genreHelpers';
+import { readingOf } from '../utils/kanaReading';
 
 export interface SearchResults {
   albums: AlbumID3[];
@@ -58,7 +59,7 @@ export async function performOfflineSearch(
   // full — perfect recall over that small set. No downloads / no db → nothing to match.
   const db = getDb();
   const albums = (db && cachedIds.length ? await listAlbumsByIds(db, cachedIds) : [])
-    .map((r) => ({ a: albumListRowToAlbumID3(r), s: rel(r.name ?? '', r.display_artist, r.sort_name) }))
+    .map((r) => ({ a: albumListRowToAlbumID3(r), s: rel(r.name ?? '', r.display_artist, readingOf(r.name, r.sort_name)) }))
     .filter((x) => x.s >= REJECT)
     .sort((x, y) => y.s - x.s)
     .map((x) => x.a);
@@ -97,7 +98,7 @@ export async function performOfflineSearch(
       if (!track) continue;
       // Score off the row, not the envelope: building one per candidate would
       // rebuild the whole downloaded catalog on every keystroke.
-      const s = rel(track.title, track.artist, track.sortName);
+      const s = rel(track.title, track.artist, readingOf(track.title, track.sortName));
       if (s < REJECT) continue;
       // The snapshot above predates the awaits, so a song deleted mid-scan is gone here.
       const envelope = getSongEnvelope(songId);
@@ -179,11 +180,11 @@ export async function searchFullLibraryScored(
   if (shouldAbort?.()) return { results: EMPTY_RESULTS, topScore: 0 };
 
   const songs = songCands
-    .map((r) => ({ r, s: relevance(query, r.title ?? '', r.artist, r.sort_name) }))
+    .map((r) => ({ r, s: relevance(query, r.title ?? '', r.artist, r.norm_reading) }))
     .filter((x) => x.s >= REJECT)
     .sort((a, b) => b.s - a.s);
   const albums = albumCands
-    .map((r) => ({ r, s: relevance(query, r.name ?? '', r.display_artist, r.sort_name) }))
+    .map((r) => ({ r, s: relevance(query, r.name ?? '', r.display_artist, r.norm_reading) }))
     .filter((x) => x.s >= REJECT)
     .sort((a, b) => b.s - a.s);
 
@@ -195,7 +196,7 @@ export async function searchFullLibraryScored(
       r,
       s: Math.max(
         scoreField(query, r.name ?? '').score,
-        r.sort_name ? scoreField(query, r.sort_name).score : 0,
+        r.norm_reading ? scoreField(query, r.norm_reading).score : 0,
       ),
     }))
     .filter((x) => x.s >= CONFIDENT)
@@ -336,10 +337,10 @@ export async function findAlbum(name: string, artist?: string): Promise<AlbumID3
           { song: name, artist },
           { title: r.name ?? '', artist: r.display_artist ?? undefined },
         ),
-        r.sort_name
+        r.norm_reading
           ? scoreCandidate(
               { song: name, artist },
-              { title: r.sort_name, artist: r.display_artist ?? undefined },
+              { title: r.norm_reading, artist: r.display_artist ?? undefined },
             )
           : 0,
       ),

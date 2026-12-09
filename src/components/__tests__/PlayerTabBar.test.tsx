@@ -91,7 +91,7 @@ describe('PlayerTabBar', () => {
     }
   });
 
-  it('hides info and lyrics tabs in offline mode', () => {
+  it('hides the info tab but keeps lyrics in offline mode', () => {
     const { queryByLabelText, getByLabelText } = render(
       <PlayerTabBar activeTab="player" onSelect={jest.fn()} colors={COLORS} offlineMode={true} />,
     );
@@ -99,7 +99,7 @@ describe('PlayerTabBar', () => {
     expect(getByLabelText('Now Playing')).toBeTruthy();
     expect(getByLabelText('Queue')).toBeTruthy();
     expect(queryByLabelText('Album Info')).toBeNull();
-    expect(queryByLabelText('Lyrics')).toBeNull();
+    expect(getByLabelText('Lyrics')).toBeTruthy();
   });
 
   it('shows all tabs when not in offline mode', () => {

@@ -571,21 +571,19 @@ export function PlayerTabletLandscape({
                       />
                     </Pressable>
                   )}
-                  {!offlineMode && (
-                    <Pressable
-                      onPress={() => setRightPanelMode('lyrics')}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('showLyrics')}
-                      style={({ pressed }) => [styles.toggleButton, pressed && styles.pressed]}
-                    >
-                      <MaterialCommunityIcons
-                        name="comment-quote-outline"
-                        size={22}
-                        color={rightPanelMode === 'lyrics' ? colors.primary : colors.textSecondary}
-                      />
-                    </Pressable>
-                  )}
+                  <Pressable
+                    onPress={() => setRightPanelMode('lyrics')}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('showLyrics')}
+                    style={({ pressed }) => [styles.toggleButton, pressed && styles.pressed]}
+                  >
+                    <MaterialCommunityIcons
+                      name="comment-quote-outline"
+                      size={22}
+                      color={rightPanelMode === 'lyrics' ? colors.primary : colors.textSecondary}
+                    />
+                  </Pressable>
                 </View>
               </View>
             </Animated.View>

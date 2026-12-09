@@ -78,21 +78,19 @@ export const PlayerTabBar = memo(function PlayerTabBar({
         </Pressable>
       )}
 
-      {!offlineMode && (
-        <Pressable
-          onPress={handleLyrics}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'lyrics' }}
-          accessibilityLabel={t('lyrics')}
-          style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
-        >
-          <MaterialCommunityIcons
-            name="comment-quote-outline"
-            size={ICON_SIZE}
-            color={activeTab === 'lyrics' ? colors.primary : colors.textSecondary}
-          />
-        </Pressable>
-      )}
+      <Pressable
+        onPress={handleLyrics}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: activeTab === 'lyrics' }}
+        accessibilityLabel={t('lyrics')}
+        style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+      >
+        <MaterialCommunityIcons
+          name="comment-quote-outline"
+          size={ICON_SIZE}
+          color={activeTab === 'lyrics' ? colors.primary : colors.textSecondary}
+        />
+      </Pressable>
     </View>
   );
 });

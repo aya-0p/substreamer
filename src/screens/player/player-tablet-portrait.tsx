@@ -85,9 +85,10 @@ export function PlayerTabletPortrait() {
 
   const [mode, setMode] = useState<PlayerMode>('queue');
 
-  // Info/Lyrics are hidden offline — fall back to the queue if they vanish.
+  // Album info is hidden offline — fall back to the queue if it vanishes. Lyrics stay
+  // available: they are stored on the device.
   useEffect(() => {
-    if (offlineMode && mode !== 'queue') setMode('queue');
+    if (offlineMode && mode === 'info') setMode('queue');
   }, [offlineMode, mode]);
 
   const onClose = useCallback(() => router.back(), [router]);
@@ -337,22 +338,20 @@ const ModeToggle = memo(function ModeToggle({
           />
         </Pressable>
       )}
-      {!offlineMode && (
-        <Pressable
-          onPress={() => onSelect('lyrics')}
-          hitSlop={8}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: mode === 'lyrics' }}
-          accessibilityLabel={t('showLyrics')}
-          style={({ pressed }) => [styles.toggleButton, pressed && styles.pressed]}
-        >
-          <MaterialCommunityIcons
-            name="comment-quote-outline"
-            size={22}
-            color={mode === 'lyrics' ? colors.primary : colors.textSecondary}
-          />
-        </Pressable>
-      )}
+      <Pressable
+        onPress={() => onSelect('lyrics')}
+        hitSlop={8}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: mode === 'lyrics' }}
+        accessibilityLabel={t('showLyrics')}
+        style={({ pressed }) => [styles.toggleButton, pressed && styles.pressed]}
+      >
+        <MaterialCommunityIcons
+          name="comment-quote-outline"
+          size={22}
+          color={mode === 'lyrics' ? colors.primary : colors.textSecondary}
+        />
+      </Pressable>
     </View>
   );
 });

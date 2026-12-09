@@ -1,5 +1,10 @@
 # Changelog
 
+## [8.1.10] - 2026-12-09
+
+- feat(lyrics): store lyrics when a song is downloaded
+- ci: build Android APK and unsigned iOS IPA on version tags
+
 ## [8.1.9] - 2026-10-13
 
 - ci: update coverage badge [skip ci]

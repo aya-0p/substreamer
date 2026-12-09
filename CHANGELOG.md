@@ -1,5 +1,9 @@
 # Changelog
 
+## [8.1.11] - 2026-12-09
+
+- feat(ios): LiveContainer build without App ID capabilities
+
 ## [8.1.10] - 2026-12-09
 
 - feat(lyrics): store lyrics when a song is downloaded

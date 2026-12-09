@@ -13,6 +13,7 @@ import {
   normalize,
   normalizeArtist,
 } from '@/services/searchMatch';
+import { creditsOf } from '@/utils/artistCredits';
 import { readingOf } from '@/utils/kanaReading';
 
 import { albumSortKeys, artistSortTitle, playlistSortTitle, songSortKeys } from '../sortKeys';
@@ -118,6 +119,14 @@ export const songGenreRows = (c: Child, id: string): Row[] =>
   ((c.genres ?? []) as unknown[]).map((g, pos) => ({ song_id: id, pos, name: genreName(g) }));
 export const songArtistRows = (c: Child, id: string): Row[] =>
   (c.artists ?? []).map((a, pos) => ({ song_id: id, pos, artist_id: str(a.id), artist_name: str(a.name) }));
+export const songCreditRows = (c: Child, id: string): Row[] =>
+  creditsOf(c.artist ?? c.displayArtist, c.title).map((cr, pos) => ({
+    song_id: id,
+    pos,
+    key: cr.key,
+    sort_key: cr.sortKey,
+    name: cr.name,
+  }));
 export const songAlbumArtistRows = (c: Child, id: string): Row[] =>
   (c.albumArtists ?? []).map((a, pos) => ({ song_id: id, pos, artist_id: str(a.id), artist_name: str(a.name) }));
 export const songContributorRows = (c: Child, id: string): Row[] =>

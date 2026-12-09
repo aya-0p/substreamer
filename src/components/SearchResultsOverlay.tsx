@@ -27,6 +27,7 @@ import { searchStore } from '../store/searchStore';
 import { overlayStore } from '../store/overlayStore';
 
 import { absoluteFill } from '../utils/styles';
+import { artistPath } from '../utils/artistCredits';
 const COVER_SIZE = 150;
 const TOTAL_BUDGET = 9;
 /** Space reserved below the card so it doesn't sit flush against the
@@ -277,7 +278,7 @@ export function SearchResultsOverlay() {
       recordCurrent();
       hideOverlay();
       Keyboard.dismiss();
-      router.push(`/artist/${id}`);
+      router.push(artistPath(id));
     },
     [recordCurrent, hideOverlay, router]
   );

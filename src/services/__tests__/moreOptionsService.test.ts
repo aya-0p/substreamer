@@ -45,6 +45,12 @@ jest.mock('../../store/persistence/db', () => ({
   getDb: jest.fn(() => ({})),
 }));
 
+// The songs that name an artist among others; per-test via `mockCreditSongs`.
+let mockCreditSongs: unknown[] = [];
+jest.mock('../../db/repository/creditArtists', () => ({
+  listCreditArtistSongs: jest.fn(async () => mockCreditSongs),
+}));
+
 // The normalized detail reads derive from the (mocked) detail stores so the existing
 // cached-data test setups exercise the same code path without per-test churn.
 jest.mock('../../db/repository/details', () => ({
@@ -175,6 +181,7 @@ const seedCache = (
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCreditSongs = [];
   seedCache();
   (favoritesStore.getState as jest.Mock).mockReturnValue({
     songIds: new Set<string>(),
@@ -975,6 +982,66 @@ describe('playAllByArtist', () => {
       expect(queue.length).toBe(10);
       expect(queue).toContain(firstTrack);
       expect(mockOverlayShowSuccess).toHaveBeenCalledWith('Shuffling all songs by A');
+    });
+  });
+
+  describe('split artists', () => {
+    beforeEach(() => {
+      (offlineModeStore.getState as jest.Mock).mockReturnValue({ offlineMode: false });
+    });
+
+    it('plays a credit artist from the credited songs alone, without asking the server', async () => {
+      mockCreditSongs = [
+        { id: 'A', title: 'A/xx', artist: 'aa', year: 2020, track: 1 },
+        { id: 'C', title: 'C/xx', artist: 'aa,bb', year: 2019, track: 1 },
+      ];
+      // Asking the server would throw, so a pass proves it is not asked.
+      mockArtistParts = { throws: true };
+
+      await playAllByArtist('credit:xx', 'xx', false);
+
+      const [, queue] = mockPlayTrack.mock.calls[0];
+      expect(queue.map((s: any) => s.id)).toEqual(['C', 'A']);
+    });
+
+    it('adds the credited songs to a server artist\'s own, once each', async () => {
+      mockArtistParts = { albums: [{ id: 'alb1' }] };
+      mockAlbumDetails = {
+        alb1: { album: { song: [{ id: 's1', artist: 'bb', artistId: 'ar2', year: 2020, track: 1 }] } },
+      };
+      mockCreditSongs = [
+        { id: 's1', artist: 'bb', year: 2020, track: 1 },
+        { id: 'C', artist: 'aa,bb', year: 2021, track: 1 },
+      ];
+
+      await playAllByArtist('ar2', 'bb', false);
+
+      const [, queue] = mockPlayTrack.mock.calls[0];
+      expect(queue.map((s: any) => s.id)).toEqual(['s1', 'C']);
+    });
+
+    it('reports no songs for a credit artist nothing names', async () => {
+      await playAllByArtist('credit:zz', 'zz', false);
+      expect(mockOverlayShowError).toHaveBeenCalledWith('No songs found by zz');
+      expect(mockPlayTrack).not.toHaveBeenCalled();
+    });
+
+    it('offline: matches a song that names the artist in a comma list or after the title slash', async () => {
+      (offlineModeStore.getState as jest.Mock).mockReturnValue({ offlineMode: true });
+      seedCache(
+        { alb1: { itemId: 'alb1', name: 'Album', coverArtId: 'cov', songIds: ['A', 'B', 'C', 'D'] } },
+        {
+          A: { id: 'A', title: 'A/xx', artist: 'aa', duration: 1, bytes: 1 },
+          B: { id: 'B', title: 'B/bb', artist: 'bb', duration: 1, bytes: 1 },
+          C: { id: 'C', title: 'C/xx', artist: 'aa, bb', duration: 1, bytes: 1 },
+          D: { id: 'D', title: 'D', artist: 'other', duration: 1, bytes: 1 },
+        },
+      );
+
+      await playAllByArtist('credit:bb', 'bb', false);
+
+      const [, queue] = mockPlayTrack.mock.calls[0];
+      expect(queue.map((s: any) => s.id).sort()).toEqual(['B', 'C']);
     });
   });
 

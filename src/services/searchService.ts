@@ -12,6 +12,7 @@ import { syncStatusStore } from '../store/syncStatusStore';
 import { connectivityStore } from '../store/connectivityStore';
 import { getDb } from '../store/persistence/db';
 import { hasLocalCorpus, searchAlbums, searchArtists, searchSongs } from '../db/repository/search';
+import { searchCreditArtists } from '../db/repository/creditArtists';
 import { albumListRowToAlbumID3, listAlbumsByIds } from '../db/repository/albums';
 import { artistListRowToArtistID3 } from '../db/repository/artists';
 import { songListRowToChild } from '../db/repository/songs';
@@ -19,6 +20,7 @@ import { listPlaylistsByIds, playlistListRowToPlaylist } from '../db/repository/
 import { normalize, tokenize, metaphoneKey, scoreField, scoreCandidate, REJECT, CONFIDENT } from './searchMatch';
 import { getGenreNames } from '../utils/genreHelpers';
 import { readingOf } from '../utils/kanaReading';
+import { mergeById } from '../utils/artistCredits';
 
 export interface SearchResults {
   albums: AlbumID3[];
@@ -172,11 +174,14 @@ export async function searchFullLibraryScored(
 
   // Tiered candidate generation over the normalized tables (norm_*/dmeta_* columns),
   // then the JS precision re-rank below.
-  const [songCands, albumCands, artistCands] = await Promise.all([
+  const [songCands, albumCands, serverArtistCands, creditArtistCands] = await Promise.all([
     searchSongs(db, norm, tokens, dmetaTokens),
     searchAlbums(db, norm, tokens, dmetaTokens),
     searchArtists(db, norm, tokens, dmetaTokens),
+    searchCreditArtists(db, norm, tokens),
   ]);
+  // A split artist that has a server artist carries its id, so the two collapse to one.
+  const artistCands = mergeById(serverArtistCands, creditArtistCands);
   if (shouldAbort?.()) return { results: EMPTY_RESULTS, topScore: 0 };
 
   const songs = songCands

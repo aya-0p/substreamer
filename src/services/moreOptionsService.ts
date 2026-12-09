@@ -16,6 +16,9 @@ import { getDb } from '../store/persistence/db';
 import { getAlbumDetail, getPlaylistDetail } from '../db/repository/details';
 import { processingOverlayStore } from '../store/processingOverlayStore';
 import { shuffleArray } from '../utils/arrayHelpers';
+import { creditKeyOfId, creditsOf, mergeById } from '../utils/artistCredits';
+import { normalize } from './searchMatch';
+import { listCreditArtistSongs } from '../db/repository/creditArtists';
 import {
   deleteCachedItem as deleteCachedItemService,
   enqueueSongDownload as enqueueSongDownloadService,
@@ -62,6 +65,9 @@ export async function toggleStar(
   type: StarrableType,
   id: string,
 ): Promise<boolean> {
+  // A split artist has no server record to star.
+  if (creditKeyOfId(id) !== null) return false;
+
   const state = favoritesStore.getState();
 
   const currentlyStarred = (() => {
@@ -331,6 +337,8 @@ async function fetchAllArtistSongs(
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const offline = offlineModeStore.getState().offlineMode;
+  // The split-artist key: a `credit:` id carries it, a server artist is matched by its name.
+  const creditKey = creditKeyOfId(artistId) ?? normalize(artistName);
 
   if (offline) {
     const state = musicCacheStore.getState();
@@ -339,7 +347,14 @@ async function fetchAllArtistSongs(
     // `album`/`coverArt` keep coming from the containing item, as they always have.
     const songs = items.flatMap((item) =>
       item.songIds.flatMap((id) => {
-        if (state.cachedSongs[id]?.artist !== artistName) return [];
+        const row = state.cachedSongs[id];
+        if (!row) return [];
+        if (
+          row.artist !== artistName &&
+          !creditsOf(row.artist, row.title).some((c) => c.key === creditKey)
+        ) {
+          return [];
+        }
         const envelope = getSongEnvelope(id);
         return envelope ? [{ ...envelope, album: item.name, coverArt: item.coverArtId }] : [];
       }),
@@ -354,26 +369,30 @@ async function fetchAllArtistSongs(
 
   // Local-first inside the fetcher: only hits the server when we don't hold the albums.
   const db = getDb();
-  const albums = (await fetchArtistBase(artistId))?.albums;
-  if (!albums?.length) {
-    processingOverlayStore.getState().showError(i18n.t('noSongsFoundByArtist', { artist: artistName }));
-    return null;
+  // Songs that name this artist among others (a comma list, or after the title's slash).
+  const credited = db ? await listCreditArtistSongs(db, creditKey) : [];
+
+  // A split artist has no server record: the credited songs are all there is.
+  let songs: Child[] = credited;
+  if (creditKeyOfId(artistId) === null) {
+    const albums = (await fetchArtistBase(artistId))?.albums ?? [];
+
+    // Fetch songs from each album (normalized detail where available, else server).
+    const albumSongs = await Promise.all(
+      albums.map(async (album) => {
+        const cachedSongs = db ? (await getAlbumDetail(db, album.id))?.songs : undefined;
+        if (cachedSongs?.length) return cachedSongs;
+        const fetched = await getAlbum(album.id);
+        return fetched?.song ?? [];
+      }),
+    );
+
+    // Flatten and filter to only this artist's songs (handles compilations)
+    songs = mergeById(
+      albumSongs.flat().filter((s) => s.artistId === artistId || s.artist === artistName),
+      credited,
+    );
   }
-
-  // Fetch songs from each album (normalized detail where available, else server).
-  const albumSongs = await Promise.all(
-    albums.map(async (album) => {
-      const cachedSongs = db ? (await getAlbumDetail(db, album.id))?.songs : undefined;
-      if (cachedSongs?.length) return cachedSongs;
-      const fetched = await getAlbum(album.id);
-      return fetched?.song ?? [];
-    }),
-  );
-
-  // Flatten and filter to only this artist's songs (handles compilations)
-  const songs = albumSongs.flat().filter(
-    (s) => s.artistId === artistId || s.artist === artistName,
-  );
 
   if (songs.length === 0) {
     processingOverlayStore.getState().showError(i18n.t('noSongsFoundByArtist', { artist: artistName }));

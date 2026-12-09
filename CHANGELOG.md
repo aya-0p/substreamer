@@ -1,5 +1,9 @@
 # Changelog
 
+## [8.1.14] - 2026-12-09
+
+- feat(artists): split artists on commas and title slash, group songs per name
+
 ## [8.1.13] - 2026-12-09
 
 - feat(search): match katakana by hiragana and kanji by sortName reading

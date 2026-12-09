@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ec3f12f7-e555-4d5c-8e46-ecc2a64e9c2b",
+  "id": "1b71ba75-6fe1-4def-be42-c567c41d5bca",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "album_artists": {
@@ -7694,6 +7694,89 @@
             "pos"
           ],
           "name": "song_contributors_song_id_pos_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "song_credits": {
+      "name": "song_credits",
+      "columns": {
+        "song_id": {
+          "name": "song_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pos": {
+          "name": "pos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sort_key": {
+          "name": "sort_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_song_credits_key": {
+          "name": "idx_song_credits_key",
+          "columns": [
+            "key"
+          ],
+          "isUnique": false
+        },
+        "idx_song_credits_sort": {
+          "name": "idx_song_credits_sort",
+          "columns": [
+            "sort_key",
+            "key"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "song_credits_song_id_songs_id_fk": {
+          "name": "song_credits_song_id_songs_id_fk",
+          "tableFrom": "song_credits",
+          "tableTo": "songs",
+          "columnsFrom": [
+            "song_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "song_credits_song_id_pos_pk": {
+          "columns": [
+            "song_id",
+            "pos"
+          ],
+          "name": "song_credits_song_id_pos_pk"
         }
       },
       "uniqueConstraints": {},

@@ -14,6 +14,7 @@ import { toggleStar } from '../services/moreOptionsService';
 import { type ArtistID3 } from '../services/subsonicService';
 import { moreOptionsStore } from '../store/moreOptionsStore';
 import { offlineModeStore } from '../store/offlineModeStore';
+import { artistPath, creditKeyOfId } from '../utils/artistCredits';
 
 const COVER_SIZE = 300;
 
@@ -33,7 +34,7 @@ export const ArtistRow = memo(function ArtistRow({
   const offlineMode = offlineModeStore((s) => s.offlineMode);
 
   const defaultOnPress = useCallback(() => {
-    router.push(`/artist/${artist.id}`);
+    router.push(artistPath(artist.id));
   }, [artist.id, router]);
   const handlePress = onPress ?? defaultOnPress;
 
@@ -47,7 +48,7 @@ export const ArtistRow = memo(function ArtistRow({
 
   const leftActions: SwipeAction[] = useMemo(
     () =>
-      offlineMode
+      offlineMode || creditKeyOfId(artist.id) !== null
         ? []
         : [
             {
@@ -57,13 +58,13 @@ export const ArtistRow = memo(function ArtistRow({
               onPress: handleToggleStar,
             },
           ],
-    [starred, colors.red, handleToggleStar, offlineMode, t],
+    [starred, colors.red, handleToggleStar, offlineMode, artist.id, t],
   );
 
   return (
     <SwipeableRow
       leftActions={leftActions}
-      enableFullSwipeLeft={!offlineMode}
+      enableFullSwipeLeft={!offlineMode && creditKeyOfId(artist.id) === null}
       rowGap={8}
       onLongPress={handleLongPress}
       onPress={handlePress}

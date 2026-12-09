@@ -63,6 +63,17 @@ import {
 import { bulkUpsert, keysetPageBefore } from '../core';
 import { getAlbumDetail } from '../details';
 import { searchAlbums, searchArtists, searchSongs } from '../search';
+import {
+  creditArtistCursorOf,
+  getCreditArtist,
+  listBrowseArtists,
+  listBrowseArtistsBefore,
+  listCreditArtistAlbums,
+  listCreditArtistSongs,
+  listCreditArtists,
+  listCreditArtistsBefore,
+  searchCreditArtists,
+} from '../creditArtists';
 import { normalize, tokenize } from '../../../services/searchMatch';
 
 const db = () => getDb()!;
@@ -789,6 +800,117 @@ describe('search (tiered candidate generation)', () => {
     await upsertArtists(db(), [artist('ar1', 'Abba'), artist('ar2', 'Beatles')]);
     expect((await searchAlbums(db(), 'abbey', ['abbey'], [])).map((r) => r.name)).toEqual(['Abbey Road']);
     expect((await searchArtists(db(), 'abba', ['abba'], [])).map((r) => r.name)).toEqual(['Abba']);
+  });
+});
+
+describe('split artists (song_credits)', () => {
+  // (title:artist) A/xx:aa  B/bb:bb  C/xx:aa,bb  =>  aa: A,C  bb: B,C  xx: A,C
+  const seed = async () => {
+    await upsertAlbums(db(), [
+      album('al1', 'First', { coverArt: 'cov1' }),
+      album('al2', 'Second', { coverArt: 'cov2', year: 2001 }),
+    ]);
+    await upsertSongs(db(), [
+      song('A', 'A/xx', { artist: 'aa', albumId: 'al1', coverArt: 'cov1' }),
+      song('B', 'B/bb', { artist: 'bb', albumId: 'al1', coverArt: 'cov1' }),
+      song('C', 'C/xx', { artist: 'aa, bb', albumId: 'al2', coverArt: 'cov2' }),
+    ]);
+  };
+  const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+
+  it('groups songs under each split artist', async () => {
+    await seed();
+    expect(ids(await listCreditArtistSongs(db(), 'aa'))).toEqual(['A', 'C']);
+    expect(ids(await listCreditArtistSongs(db(), 'bb'))).toEqual(['B', 'C']);
+    expect(ids(await listCreditArtistSongs(db(), 'xx'))).toEqual(['A', 'C']);
+    expect(await listCreditArtistSongs(db(), 'nobody')).toEqual([]);
+  });
+
+  it('lists the albums holding a credited song', async () => {
+    await seed();
+    expect(ids(await listCreditArtistAlbums(db(), 'aa')).sort()).toEqual(['al1', 'al2']);
+    expect(ids(await listCreditArtistAlbums(db(), 'bb')).sort()).toEqual(['al1', 'al2']);
+  });
+
+  it('pages the artists by key with a cursor, backwards, and from a letter', async () => {
+    await seed();
+    const first = await listCreditArtists(db(), { cursor: null, limit: 2 });
+    expect(first.rows.map((r) => r.name)).toEqual(['aa', 'bb']);
+    expect(first.nextCursor).not.toBeNull();
+    const second = await listCreditArtists(db(), { cursor: first.nextCursor, limit: 2 });
+    expect(second.rows.map((r) => r.name)).toEqual(['xx']);
+    expect(second.nextCursor).toBeNull();
+
+    const before = await listCreditArtistsBefore(db(), {
+      before: creditArtistCursorOf(second.rows[0]),
+      limit: 1,
+    });
+    expect(before.rows.map((r) => r.name)).toEqual(['bb']);
+    expect(before.prevCursor).not.toBeNull();
+
+    const fromB = await listCreditArtists(db(), { letter: 'b', limit: 5 });
+    expect(fromB.rows.map((r) => r.name)).toEqual(['bb', 'xx']);
+  });
+
+  it('counts albums and takes a cover for each artist', async () => {
+    await seed();
+    const aa = await getCreditArtist(db(), 'aa');
+    expect(aa).toMatchObject({ id: 'credit:aa', credit_key: 'aa', album_count: 2 });
+    expect(aa?.cover_art).toBe('cov1');
+    expect(await getCreditArtist(db(), 'nobody')).toBeNull();
+  });
+
+  it('carries the server artist id and fields when one has the same name', async () => {
+    await seed();
+    await upsertArtists(db(), [artist('ar-bb', 'bb', { coverArt: 'artcov', userRating: 4 })]);
+    const page = await listCreditArtists(db(), { cursor: null, limit: 5 });
+    const bb = page.rows.find((r) => r.credit_key === 'bb');
+    expect(bb).toMatchObject({ id: 'ar-bb', cover_art: 'artcov', user_rating: 4 });
+    expect(page.rows.find((r) => r.credit_key === 'aa')?.id).toBe('credit:aa');
+  });
+
+  it('files a name under its article-stripped sort key', async () => {
+    await upsertSongs(db(), [song('T', 'T', { artist: 'The Beatles, Abba' })]);
+    const page = await listCreditArtists(db(), { cursor: null, limit: 5 });
+    expect(page.rows.map((r) => r.name)).toEqual(['Abba', 'The Beatles']);
+    expect(page.rows[1].sort_title).toBe('beatles');
+  });
+
+  it('rewrites a song\'s credits when it is written again, and drops them with the song', async () => {
+    await upsertSongs(db(), [song('A', 'A', { artist: 'aa,bb' })]);
+    expect(ids(await listCreditArtistSongs(db(), 'bb'))).toEqual(['A']);
+    await upsertSongs(db(), [song('A', 'A', { artist: 'aa' })]);
+    expect(await listCreditArtistSongs(db(), 'bb')).toEqual([]);
+    await db().runAsync("DELETE FROM songs WHERE id = 'A'");
+    expect(await getCreditArtist(db(), 'aa')).toBeNull();
+  });
+
+  it('finds split artists by name for search', async () => {
+    await seed();
+    expect((await searchCreditArtists(db(), 'bb', ['bb'])).map((r) => r.credit_key)).toEqual(['bb']);
+    expect((await searchCreditArtists(db(), 'x', ['x'])).map((r) => r.credit_key)).toEqual(['xx']);
+    expect(await searchCreditArtists(db(), '', [])).toEqual([]);
+  });
+
+  it('browses the server artists until any song has credits', async () => {
+    await upsertArtists(db(), [artist('ar1', 'Abba'), artist('ar2', 'Beatles')]);
+    const server = await listBrowseArtists(db(), { cursor: null, limit: 5 });
+    expect(server.rows.map((r) => r.id)).toEqual(['ar1', 'ar2']);
+    expect(server.rows[0].credit_key).toBe('ar1');
+    const back = await listBrowseArtistsBefore(db(), {
+      before: creditArtistCursorOf(server.rows[1]),
+      limit: 5,
+    });
+    expect(back.rows.map((r) => r.id)).toEqual(['ar1']);
+
+    await upsertSongs(db(), [song('A', 'A', { artist: 'aa,bb' })]);
+    const split = await listBrowseArtists(db(), { cursor: null, limit: 5 });
+    expect(split.rows.map((r) => r.name)).toEqual(['aa', 'bb']);
+    const splitBack = await listBrowseArtistsBefore(db(), {
+      before: creditArtistCursorOf(split.rows[1]),
+      limit: 5,
+    });
+    expect(splitBack.rows.map((r) => r.name)).toEqual(['aa']);
   });
 });
 

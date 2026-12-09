@@ -7,6 +7,7 @@ import { CachedImage } from './CachedImage';
 import { LongPressable } from './LongPressable';
 import { CompactRatingBadge } from './StarRating';
 import { useIsStarred } from '../hooks/useIsStarred';
+import { artistPath } from '../utils/artistCredits';
 import { useRating } from '../hooks/useRating';
 import { useTheme } from '../hooks/useTheme';
 import { type ArtistID3 } from '../services/subsonicService';
@@ -27,7 +28,7 @@ export const ArtistCard = memo(function ArtistCard({
   const rating = useRating(artist.id, artist.userRating);
 
   const onPress = useCallback(() => {
-    router.push(`/artist/${artist.id}`);
+    router.push(artistPath(artist.id));
   }, [artist.id, router]);
 
   const onLongPress = useCallback(() => {

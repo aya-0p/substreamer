@@ -1145,6 +1145,18 @@ CREATE TABLE `song_contributors` (
 	FOREIGN KEY (`song_id`) REFERENCES `songs`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE TABLE `song_credits` (
+	`song_id` text NOT NULL,
+	`pos` integer NOT NULL,
+	`key` text NOT NULL,
+	`sort_key` text NOT NULL,
+	`name` text NOT NULL,
+	PRIMARY KEY(`song_id`, `pos`),
+	FOREIGN KEY (`song_id`) REFERENCES `songs`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `idx_song_credits_key` ON `song_credits` (`key`);--> statement-breakpoint
+CREATE INDEX `idx_song_credits_sort` ON `song_credits` (`sort_key`,`key`);--> statement-breakpoint
 CREATE TABLE `song_genres` (
 	`song_id` text NOT NULL,
 	`pos` integer NOT NULL,

@@ -13,7 +13,35 @@ const path = require('path');
 
 const PROGUARD_RULES_PATH = path.join(__dirname, 'plugins', 'proguard-rules.pro');
 
-module.exports = ({ config }) => {
+/**
+ * `SIDELOAD_BUILD=1` builds an iOS app for LiveContainer and similar re-signers, which can
+ * only grant the host app's entitlements. It drops everything that needs a capability on the
+ * app's own App ID: Siri, CarPlay and the Wi-Fi info entitlement. `extra.sideloadBuild`
+ * tells the JS side, which must not call Siri's `INVocabulary` without its entitlement.
+ */
+const SIDELOAD_BUILD = process.env.SIDELOAD_BUILD === '1';
+const SIDELOAD_DROPPED_ENTITLEMENTS = [
+  'com.apple.developer.networking.wifi-info',
+  'com.apple.developer.carplay-audio',
+];
+
+function withoutAppIdCapabilities(config) {
+  const entitlements = { ...(config.ios?.entitlements ?? {}) };
+  for (const key of SIDELOAD_DROPPED_ENTITLEMENTS) delete entitlements[key];
+  return {
+    ...config,
+    ios: { ...config.ios, entitlements },
+    extra: { ...config.extra, sideloadBuild: true },
+    plugins: (config.plugins ?? []).map((entry) =>
+      Array.isArray(entry) && entry[0] === 'react-native-queue-player'
+        ? [entry[0], { ...entry[1], carplay: false, siri: false }]
+        : entry,
+    ),
+  };
+}
+
+module.exports = ({ config: baseConfig }) => {
+  const config = SIDELOAD_BUILD ? withoutAppIdCapabilities(baseConfig) : baseConfig;
   const extraProguardRules = fs.readFileSync(PROGUARD_RULES_PATH, 'utf8');
 
   const plugins = (config.plugins ?? []).map((entry) => {

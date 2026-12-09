@@ -13,6 +13,7 @@
  * on iOS they route through the loopback SSL proxy), so no `httpHeaders` are
  * needed — only the shipped User-Agent.
  */
+import Constants from 'expo-constants';
 import { getTrackPlayer } from 'react-native-queue-player';
 
 import { errMessage } from '../utils/errorMessage';
@@ -38,8 +39,9 @@ void getTrackPlayer()
     // placeholder) in place of RNQP's built-in. Needs a local file:// URI.
     placeholderArtworkUri: ensureNowPlayingPlaceholderUri(),
     // Siri catalog donation (headlessMediaService) is inert unless opted in
-    // here; the plugin's `siri: true` supplies the entitlement it requires.
-    voiceVocabularyDonationEnabled: true,
+    // here; the plugin's `siri: true` supplies the entitlement it requires. A sideload
+    // build has no Siri entitlement, and INVocabulary aborts the app without it.
+    voiceVocabularyDonationEnabled: Constants.expoConfig?.extra?.sideloadBuild !== true,
     lookaheadCacheMaxSizeMb: LOOKAHEAD_MAX_CACHE_MB,
     // LRU keeps the most-recently-played tracks (best for a client where users
     // re-listen). RNQP's default is already 'lru'; pinned here for clarity.

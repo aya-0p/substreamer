@@ -50,18 +50,15 @@ export async function performOfflineSearch(
   const { cachedItems, cachedSongs } = musicCacheStore.getState();
   const cachedIds = Object.keys(cachedItems);
 
-  // Relevance for a name (+ optional artist) — the best of the two field scores.
-  const rel = (name: string, artist?: string | null): number =>
-    Math.max(
-      scoreField(query, name).score,
-      artist ? scoreField(query, artist).score : 0,
-    );
+  // Relevance for a name (+ optional artist and sortName reading) — the best field score.
+  const rel = (name: string, artist?: string | null, reading?: string | null): number =>
+    relevance(query, name, artist, reading);
 
   // Downloaded albums/playlists: the normalized rows for the downloaded id set, scored in
   // full — perfect recall over that small set. No downloads / no db → nothing to match.
   const db = getDb();
   const albums = (db && cachedIds.length ? await listAlbumsByIds(db, cachedIds) : [])
-    .map((r) => ({ a: albumListRowToAlbumID3(r), s: rel(r.name ?? '', r.display_artist) }))
+    .map((r) => ({ a: albumListRowToAlbumID3(r), s: rel(r.name ?? '', r.display_artist, r.sort_name) }))
     .filter((x) => x.s >= REJECT)
     .sort((x, y) => y.s - x.s)
     .map((x) => x.a);
@@ -100,7 +97,7 @@ export async function performOfflineSearch(
       if (!track) continue;
       // Score off the row, not the envelope: building one per candidate would
       // rebuild the whole downloaded catalog on every keystroke.
-      const s = rel(track.title, track.artist);
+      const s = rel(track.title, track.artist, track.sortName);
       if (s < REJECT) continue;
       // The snapshot above predates the awaits, so a song deleted mid-scan is gone here.
       const envelope = getSongEnvelope(songId);
@@ -133,12 +130,18 @@ const ARTIST_RESULT_CAP = SEARCH3_RESULT_LIMIT;
  *  host — cap it (local results are already the primary answer). */
 const SERVER_SEARCH_TIMEOUT_MS = 5000;
 
-/** Fuzzy/phonetic-tolerant relevance for a name (+ optional artist): the best of
- *  the two field scores. Shared by the full-library SQL path below. */
-function relevance(query: string, name: string, artist?: string | null): number {
+/** Fuzzy/phonetic-tolerant relevance for a name (+ optional artist and sortName reading):
+ *  the best of the field scores. Shared by the full-library SQL path below. */
+function relevance(
+  query: string,
+  name: string,
+  artist?: string | null,
+  reading?: string | null,
+): number {
   return Math.max(
     scoreField(query, name).score,
     artist ? scoreField(query, artist).score : 0,
+    reading ? scoreField(query, reading).score : 0,
   );
 }
 
@@ -176,11 +179,11 @@ export async function searchFullLibraryScored(
   if (shouldAbort?.()) return { results: EMPTY_RESULTS, topScore: 0 };
 
   const songs = songCands
-    .map((r) => ({ r, s: relevance(query, r.title ?? '', r.artist) }))
+    .map((r) => ({ r, s: relevance(query, r.title ?? '', r.artist, r.sort_name) }))
     .filter((x) => x.s >= REJECT)
     .sort((a, b) => b.s - a.s);
   const albums = albumCands
-    .map((r) => ({ r, s: relevance(query, r.name ?? '', r.display_artist) }))
+    .map((r) => ({ r, s: relevance(query, r.name ?? '', r.display_artist, r.sort_name) }))
     .filter((x) => x.s >= REJECT)
     .sort((a, b) => b.s - a.s);
 
@@ -188,7 +191,13 @@ export async function searchFullLibraryScored(
   // REJECT: a wrong artist row misroutes the whole browse, so only a near-certain name
   // match is worth surfacing.
   const artists = artistCands
-    .map((r) => ({ r, s: scoreField(query, r.name ?? '').score }))
+    .map((r) => ({
+      r,
+      s: Math.max(
+        scoreField(query, r.name ?? '').score,
+        r.sort_name ? scoreField(query, r.sort_name).score : 0,
+      ),
+    }))
     .filter((x) => x.s >= CONFIDENT)
     .sort((x, y) => y.s - x.s);
 
@@ -322,9 +331,17 @@ export async function findAlbum(name: string, artist?: string): Promise<AlbumID3
   const scored = candidates
     .map((r) => ({
       r,
-      score: scoreCandidate(
-        { song: name, artist },
-        { title: r.name ?? '', artist: r.display_artist ?? undefined },
+      score: Math.max(
+        scoreCandidate(
+          { song: name, artist },
+          { title: r.name ?? '', artist: r.display_artist ?? undefined },
+        ),
+        r.sort_name
+          ? scoreCandidate(
+              { song: name, artist },
+              { title: r.sort_name, artist: r.display_artist ?? undefined },
+            )
+          : 0,
       ),
     }))
     .filter((x) => x.score >= REJECT)

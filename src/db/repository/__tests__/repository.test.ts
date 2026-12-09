@@ -63,6 +63,7 @@ import {
 import { bulkUpsert, keysetPageBefore } from '../core';
 import { getAlbumDetail } from '../details';
 import { searchAlbums, searchArtists, searchSongs } from '../search';
+import { normalize, tokenize } from '../../../services/searchMatch';
 
 const db = () => getDb()!;
 
@@ -752,6 +753,35 @@ describe('search (tiered candidate generation)', () => {
     ).toEqual(['Hey Jude', 'Jude Law Biography']);
     // empty query short-circuits
     expect(await searchSongs(db(), '', [], [])).toEqual([]);
+  });
+
+  it('finds a kanji entry by the kana in its sortName, and katakana by hiragana', async () => {
+    await upsertSongs(db(), [
+      song('k1', '夜に駆ける', { artist: 'YOASOBI', sortName: 'よるにかける' }),
+      song('k2', 'ヒカル', { artist: 'Someone' }),
+      song('k3', 'Plain Title', { sortName: 'Plain Title' }),
+    ]);
+    await upsertAlbums(db(), [album('ka1', '宇多田ヒカル', { sortName: 'うただひかる' })]);
+    await upsertArtists(db(), [artist('kr1', '宇多田ヒカル', { sortName: 'うただひかる' })]);
+
+    // The repository takes the already-normalized query, as the search service passes it.
+    const ids = async (
+      search: typeof searchSongs | typeof searchAlbums | typeof searchArtists,
+      query: string,
+    ): Promise<string[]> => {
+      const norm = normalize(query);
+      return (await search(db(), norm, tokenize(norm), [])).map((r) => r.id);
+    };
+    expect(await ids(searchSongs, 'よるに')).toEqual(['k1']);
+    expect(await ids(searchSongs, 'ヒカル')).toEqual(['k2']);
+    expect(await ids(searchAlbums, 'うただ')).toEqual(['ka1']);
+    expect(await ids(searchArtists, 'ひかる')).toEqual(['kr1']);
+
+    // A sortName equal to the title adds no reading.
+    const row = await db().getFirstAsync<{ norm_reading: string | null }>(
+      "SELECT norm_reading FROM songs WHERE id = 'k3'",
+    );
+    expect(row?.norm_reading).toBeNull();
   });
 
   it('searches albums + artists over their norm columns', async () => {

@@ -35,6 +35,11 @@ const CANON: Array<[RegExp, string]> = [
 const NOISE =
   /\((?:feat|ft|featuring|with|remaster|radio edit|live|explicit|deluxe|mono|stereo|bonus|remix|version)[^)]*\)|\[[^\]]*\]/gi;
 
+// Katakana (U+30A1..U+30F6) sits exactly 0x60 above its hiragana twin, so a hiragana
+// query matches katakana text and the reverse.
+const KATAKANA = /[\u30A1-\u30F6]/g;
+const KATAKANA_TO_HIRAGANA = 0x60;
+
 /**
  * Normalize a term for matching: accent-fold, lowercase, drop qualifier noise,
  * canonicalize (`&`→`and`, `pt`→`part`, …), strip punctuation, collapse spaces.
@@ -42,11 +47,25 @@ const NOISE =
 export function normalize(input: string | null | undefined): string {
   if (!input) return '';
   let s = foldAccents(String(input)).toLowerCase();
+  s = s.replace(KATAKANA, (ch) => String.fromCharCode(ch.charCodeAt(0) - KATAKANA_TO_HIRAGANA));
   s = s.replace(NOISE, ' ');
   for (const [re, rep] of CANON) s = s.replace(re, rep);
   s = s.replace(/['‘’]/g, ''); // apostrophes: don't → dont (no split)
   s = s.replace(/[^\p{L}\p{N}\s]+/gu, ' '); // other punctuation → space
   return s.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The searchable reading of an entry: its server `sortName` normalized, or null when it adds
+ * nothing over the name itself (the usual Latin case). Lets a kanji entry be found by the
+ * kana its sortName carries.
+ */
+export function normalizeReading(
+  sortName: string | null | undefined,
+  normName: string,
+): string | null {
+  const reading = normalize(sortName);
+  return reading && reading !== normName ? reading : null;
 }
 
 /** Like {@link normalize} but also strips a leading article ("the beatles" →

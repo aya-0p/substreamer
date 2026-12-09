@@ -2,7 +2,7 @@
   "expo": {
     "name": "substreamer",
     "slug": "substreamer",
-    "version": "8.1.13",
+    "version": "8.1.14",
     "scheme": "substreamer",
     "platforms": [
       "android",
@@ -13,7 +13,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.ghenry22.substream2",
-      "buildNumber": "190",
+      "buildNumber": "191",
       "supportsTablet": true,
       "infoPlist": {
         "UIBackgroundModes": [
@@ -55,7 +55,7 @@
         "POST_NOTIFICATIONS"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 80000190,
+      "versionCode": 80000191,
       "package": "com.ghenry22.substream2"
     },
     "web": {

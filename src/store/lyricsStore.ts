@@ -2,6 +2,8 @@ import { create } from 'zustand';
 
 import { clearAllLyrics, deleteLyrics, loadLyrics, saveLyrics } from './persistence/lyricsTable';
 
+import { offlineModeStore } from './offlineModeStore';
+
 import { getLyricsForTrack, type LyricsData } from '../services/subsonicService';
 import { withTimeout } from '../utils/withTimeout';
 
@@ -105,6 +107,8 @@ export const lyricsStore = create<LyricsState>()((set, get) => {
           remember(trackId, stored);
           return stored;
         }
+        // Offline with nothing stored: no network to ask, so no lyrics, not an error.
+        if (offlineModeStore.getState().offlineMode) return null;
         return await fetchFromServer(trackId, artist, title);
       } catch {
         setError(trackId, 'error');

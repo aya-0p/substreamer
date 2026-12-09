@@ -18,6 +18,7 @@ jest.mock('../../services/subsonicService', () => ({
 import { getLyricsForTrack, type LyricsData } from '../../services/subsonicService';
 import { clearAllLyrics, deleteLyrics, loadLyrics, saveLyrics } from '../persistence/lyricsTable';
 import { lyricsStore } from '../lyricsStore';
+import { offlineModeStore } from '../offlineModeStore';
 
 const mockGetLyrics = getLyricsForTrack as jest.MockedFunction<typeof getLyricsForTrack>;
 const mockLoad = loadLyrics as jest.MockedFunction<typeof loadLyrics>;
@@ -181,6 +182,26 @@ describe('lyricsStore.fetchLyrics', () => {
     expect(lyricsStore.getState().entries['t2']).toBe(other);
     expect(mockSave).toHaveBeenNthCalledWith(1, 't1', sample, 'B', 'A');
     expect(mockSave).toHaveBeenNthCalledWith(2, 't2', other, 'B', 'A');
+  });
+});
+
+describe('lyricsStore.fetchLyrics offline', () => {
+  afterEach(() => offlineModeStore.setState({ offlineMode: false }));
+
+  it('returns null with no network call and no error when nothing is stored', async () => {
+    offlineModeStore.setState({ offlineMode: true });
+    const result = await lyricsStore.getState().fetchLyrics('t1', 'A', 'B');
+    expect(result).toBeNull();
+    expect(mockGetLyrics).not.toHaveBeenCalled();
+    expect(lyricsStore.getState().errors['t1']).toBeUndefined();
+    expect(lyricsStore.getState().loading['t1']).toBeUndefined();
+  });
+
+  it('still serves a stored row', async () => {
+    offlineModeStore.setState({ offlineMode: true });
+    mockLoad.mockResolvedValue(sample);
+    expect(await lyricsStore.getState().fetchLyrics('t1')).toBe(sample);
+    expect(mockGetLyrics).not.toHaveBeenCalled();
   });
 });
 

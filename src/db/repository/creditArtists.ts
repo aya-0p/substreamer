@@ -54,13 +54,18 @@ async function serverArtistsByKey(
   return byKey;
 }
 
-/** Album count and a cover for each credit key — one batched query for the page. */
+/** Album and song counts and a cover for each credit key — one batched query for the page. */
 async function creditStats(
   db: InternalDb,
   keys: string[],
-): Promise<Map<string, { album_count: number; cover_art: string | null }>> {
-  const rows = await db.getAllAsync<{ key: string; album_count: number; cover_art: string | null }>(
-    `SELECT c.key AS key, COUNT(DISTINCT s.album_id) AS album_count, MIN(s.cover_art) AS cover_art ` +
+): Promise<Map<string, { album_count: number; song_count: number; cover_art: string | null }>> {
+  const rows = await db.getAllAsync<{
+    key: string;
+    album_count: number;
+    song_count: number;
+    cover_art: string | null;
+  }>(
+    `SELECT c.key AS key, COUNT(DISTINCT s.album_id) AS album_count, COUNT(DISTINCT c.song_id) AS song_count, MIN(s.cover_art) AS cover_art ` +
       `FROM song_credits c JOIN songs s ON s.id = c.song_id ` +
       `WHERE c.key IN (SELECT value FROM json_each(?)) GROUP BY c.key`,
     [JSON.stringify(keys)],
@@ -84,6 +89,7 @@ async function toRows(db: InternalDb, groups: CreditGroup[]): Promise<CreditArti
       cover_art: server?.cover_art ?? stat?.cover_art ?? null,
       artist_image_url: server?.artist_image_url ?? null,
       album_count: stat?.album_count ?? server?.album_count ?? 0,
+      song_count: stat?.song_count,
       starred: server?.starred ?? null,
       user_rating: server?.user_rating ?? null,
       music_brainz_id: server?.music_brainz_id ?? null,

@@ -1,5 +1,4 @@
 import Ionicons from "@react-native-vector-icons/ionicons/static";
-import { useRouter } from 'expo-router';
 import { memo, useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -8,10 +7,12 @@ import { CachedImage } from './CachedImage';
 import { DownloadedIcon } from './DownloadedIcon';
 import { LongPressable } from './LongPressable';
 import { CompactRatingBadge } from './StarRating';
+import { useAlbumSong } from '../hooks/useAlbumSong';
 import { useDownloadStatus } from '../hooks/useDownloadStatus';
 import { useIsStarred } from '../hooks/useIsStarred';
 import { useRating } from '../hooks/useRating';
 import { useTheme } from '../hooks/useTheme';
+import { playAlbumSongs } from '../services/albumPlayback';
 import { type AlbumID3 } from '../services/subsonicService';
 import { moreOptionsStore } from '../store/moreOptionsStore';
 
@@ -26,7 +27,7 @@ export const AlbumCard = memo(function AlbumCard({
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const router = useRouter();
+  const song = useAlbumSong(album.id);
   const starred = useIsStarred('album', album.id);
   const downloadStatus = useDownloadStatus('album', album.id);
   const downloaded = downloadStatus === 'complete';
@@ -34,8 +35,8 @@ export const AlbumCard = memo(function AlbumCard({
   const rating = useRating(album.id, album.userRating);
 
   const onPress = useCallback(() => {
-    router.push(`/album/${album.id}`);
-  }, [album.id, router]);
+    void playAlbumSongs(album);
+  }, [album]);
 
   const onLongPress = useCallback(() => {
     moreOptionsStore.getState().show({ type: 'album', item: album });
@@ -68,13 +69,13 @@ export const AlbumCard = memo(function AlbumCard({
           style={[styles.albumName, { color: colors.textPrimary }]}
           numberOfLines={1}
         >
-          {album.name}
+          {song?.title ?? album.name}
         </Text>
         <Text
           style={[styles.artistName, { color: colors.textSecondary }]}
           numberOfLines={1}
         >
-          {album.artist ?? t('unknownArtist')}
+          {song?.artist ?? album.artist ?? t('unknownArtist')}
         </Text>
       </View>
     </LongPressable>

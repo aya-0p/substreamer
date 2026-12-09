@@ -36,7 +36,12 @@ interface ArtistColumns {
  *  query per page. Absent (not `[]`) when the artist has no roles. */
 export interface ArtistListRow extends ArtistColumns {
   roles?: string[];
+  /** Songs crediting the artist; set only for split artists. */
+  song_count?: number | null;
 }
+
+/** An `ArtistID3` that may carry the number of songs crediting it. */
+export type ArtistWithSongCount = ArtistID3 & { songCount?: number };
 
 /** Typed against the row so a stale or misspelled column is a compile error, and the
  *  COLS string derives from it so the SQL cannot drift from the row type. */
@@ -56,7 +61,7 @@ export type LibraryArtist = Complete<
 
 /** Adapt a projected row to the `ArtistID3` the row/card components and the artist
  *  screen read. */
-export function artistListRowToArtistID3(r: ArtistListRow): LibraryArtist {
+export function artistListRowToArtistID3(r: ArtistListRow): LibraryArtist & { songCount?: number } {
   return {
     id: r.id,
     name: r.name ?? '',
@@ -65,6 +70,7 @@ export function artistListRowToArtistID3(r: ArtistListRow): LibraryArtist {
     coverArt: r.cover_art ?? undefined,
     artistImageUrl: r.artist_image_url ?? undefined,
     albumCount: r.album_count ?? 0,
+    songCount: r.song_count ?? undefined,
     userRating: r.user_rating ?? undefined,
     starred: r.starred ? new Date(r.starred) : undefined,
     musicBrainzId: r.music_brainz_id ?? undefined,

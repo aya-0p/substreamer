@@ -832,6 +832,16 @@ describe('split artists (song_credits)', () => {
     expect(ids(await listCreditArtistAlbums(db(), 'bb')).sort()).toEqual(['al1', 'al2']);
   });
 
+  it('counts the songs crediting each artist', async () => {
+    await seed();
+    const page = await listCreditArtists(db(), { cursor: null, limit: 5 });
+    expect(Object.fromEntries(page.rows.map((r) => [r.name, r.song_count]))).toEqual({
+      aa: 2,
+      bb: 2,
+      xx: 2,
+    });
+  });
+
   it('pages the artists by key with a cursor, backwards, and from a letter', async () => {
     await seed();
     const first = await listCreditArtists(db(), { cursor: null, limit: 2 });

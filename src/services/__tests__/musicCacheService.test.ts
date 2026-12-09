@@ -2305,6 +2305,99 @@ describe('download pipeline', () => {
     expect(musicCacheStore.getState().downloadQueue).toHaveLength(0);
   });
 
+  describe('parallel queue items', () => {
+    const trackTransfers = () => {
+      const stats = { inFlight: 0, peak: 0, started: [] as string[] };
+      mockDownloadFileAsyncWithProgress.mockImplementation(async (_url: string, _dest: string, id: string) => {
+        stats.inFlight++;
+        stats.peak = Math.max(stats.peak, stats.inFlight);
+        stats.started.push(id);
+        await new Promise((r) => setTimeout(r, 15));
+        stats.inFlight--;
+      });
+      return stats;
+    };
+    /** The shared helper returns on the first frame with nothing `downloading`; these
+     *  transfers take real time, so wait for the queue to drain. */
+    const waitForDrain = async () => {
+      for (let i = 0; i < 400 && musicCacheStore.getState().downloadQueue.length > 0; i++) {
+        await new Promise((r) => setTimeout(r, 5));
+      }
+    };
+    const enqueueSingles = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        mockFetchAlbum.mockResolvedValueOnce({
+          id: `pa-${i}`,
+          name: `PA ${i}`,
+          song: [makeChild(`pa-t${i}`, { albumId: `pa-${i}` })],
+        });
+        await enqueueAlbumDownload(`pa-${i}`);
+      }
+    };
+
+    beforeEach(() => {
+      mockFileExists = true;
+      mockFileSize = 5000;
+    });
+
+    it('downloads single-song items in parallel up to the setting, never beyond', async () => {
+      const stats = trackTransfers();
+      musicCacheStore.setState({ maxConcurrentDownloads: 3 } as any);
+
+      await enqueueSingles(8);
+      await waitForDrain();
+
+      expect(stats.peak).toBe(3);
+      expect(new Set(stats.started).size).toBe(8);
+      expect(stats.started).toHaveLength(8);
+      expect(musicCacheStore.getState().downloadQueue).toHaveLength(0);
+      for (let i = 0; i < 8; i++) {
+        expect(musicCacheStore.getState().cachedSongs[`pa-t${i}`]).toBeDefined();
+      }
+    });
+
+    it('keeps one transfer at a time when the setting is 1', async () => {
+      const stats = trackTransfers();
+      musicCacheStore.setState({ maxConcurrentDownloads: 1 } as any);
+
+      await enqueueSingles(4);
+      await waitForDrain();
+
+      expect(stats.peak).toBe(1);
+      expect(stats.started).toHaveLength(4);
+    });
+
+    it('shares the cap between a multi-song album and single-song items', async () => {
+      const stats = trackTransfers();
+      musicCacheStore.setState({ maxConcurrentDownloads: 2 } as any);
+      mockFetchAlbum.mockResolvedValueOnce({
+        id: 'pa-big',
+        name: 'Big',
+        song: [1, 2, 3, 4].map((n) => makeChild(`pb-t${n}`, { albumId: 'pa-big' })),
+      });
+      await enqueueAlbumDownload('pa-big');
+      await enqueueSingles(3);
+      await waitForDrain();
+
+      expect(stats.peak).toBe(2);
+      expect(stats.started).toHaveLength(7);
+    });
+
+    it('stops every lane when the workers are halted', async () => {
+      const stats = trackTransfers();
+      musicCacheStore.setState({ maxConcurrentDownloads: 3 } as any);
+
+      await enqueueSingles(6);
+      haltDownloadWorkers();
+      await waitForDrain();
+      const startedAtHalt = stats.started.length;
+      await new Promise((r) => setTimeout(r, 60));
+
+      expect(stats.started.length).toBe(startedAtHalt);
+      expect(startedAtHalt).toBeLessThan(6);
+    });
+  });
+
   it('does not start downloading while the re-key pass runs', async () => {
     migrationGateStore.getState().show('working');
     mockFileExists = true;

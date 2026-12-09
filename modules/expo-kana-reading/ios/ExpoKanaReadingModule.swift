@@ -45,7 +45,7 @@ enum KanaReading {
     guard hasHan(text) else { return nil }
 
     let cfText = text as CFString
-    let locale = CFLocaleCreate(kCFAllocatorDefault, "ja" as CFString)
+    let locale = NSLocale(localeIdentifier: "ja") as CFLocale
     guard let tokenizer = CFStringTokenizerCreate(
       kCFAllocatorDefault,
       cfText,

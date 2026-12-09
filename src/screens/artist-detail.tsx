@@ -16,7 +16,6 @@ import Ionicons from "@react-native-vector-icons/ionicons/static";
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AlbumRow } from '../components/AlbumRow';
 import { EmptyState } from '../components/EmptyState';
 import { ArtistCard } from '../components/ArtistCard';
 import { CachedImage } from '../components/CachedImage';
@@ -24,6 +23,7 @@ import { BottomChrome } from '../components/BottomChrome';
 import { MoreOptionsButton } from '../components/MoreOptionsButton';
 import { SectionTitle } from '../components/SectionTitle';
 import { SongCard } from '../components/SongCard';
+import { SongRow } from '../components/SongRow';
 import { closeOpenRow } from '../components/SwipeableRow';
 import { DetailScreenBackground } from '../components/DetailScreenBackground';
 import { PlayAllButton, ShufflePlayButton } from '../components/DetailHeroButtons';
@@ -46,17 +46,15 @@ import {
 } from '../services/detailFetchService';
 import { getDb } from '../store/persistence/db';
 import { getArtistBase } from '../db/repository/details';
-import { getCreditArtist, listCreditArtistAlbums } from '../db/repository/creditArtists';
+import { getCreditArtist, listCreditArtistAlbums, listCreditArtistSongs } from '../db/repository/creditArtists';
 import { normalize } from '../services/searchMatch';
 import { creditKeyOfId, mergeById } from '../utils/artistCredits';
 import { subscribeDetailChanged } from '../db/detailNotifier';
-import { layoutPreferencesStore } from '../store/layoutPreferencesStore';
 import { moreOptionsStore } from '../store/moreOptionsStore';
 import { offlineModeStore } from '../store/offlineModeStore';
 import { playbackSettingsStore, type ArtistPlayMode } from '../store/playbackSettingsStore';
 
 import {
-  type AlbumID3,
   type ArtistID3,
   type ArtistWithAlbumsID3,
   type Child,
@@ -98,9 +96,7 @@ export function ArtistDetailScreen() {
   const [topSongs, setTopSongs] = useState<Child[]>([]);
   const [biography, setBiography] = useState<string | null>(null);
   const [bioExpanded, setBioExpanded] = useState(false);
-  const [albumSortDesc, setAlbumSortDesc] = useState(
-    () => layoutPreferencesStore.getState().artistAlbumSortOrder === 'newest',
-  );
+  const [songs, setSongs] = useState<Child[]>([]);
   const [topSongsSettled, setTopSongsSettled] = useState(false);
   const [bioLoading, setBioLoading] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -127,8 +123,13 @@ export function ArtistDetailScreen() {
     }
     let alive = true;
     const readCredit = async (key: string) => {
-      const [row, albums] = await Promise.all([getCreditArtist(db, key), listCreditArtistAlbums(db, key)]);
+      const [row, albums, artistSongs] = await Promise.all([
+        getCreditArtist(db, key),
+        listCreditArtistAlbums(db, key),
+        listCreditArtistSongs(db, key),
+      ]);
       if (!alive || !row) return;
+      setSongs(artistSongs);
       setArtist({
         id,
         name: row.name ?? '',
@@ -142,8 +143,14 @@ export function ArtistDetailScreen() {
       const d = await getArtistBase(db, id);
       if (!alive || !d) return;
       // Albums holding a song that names this artist alongside others join the server's.
-      const albums = mergeById(d.albums, await listCreditArtistAlbums(db, normalize(d.artist.name ?? '')));
+      const nameKey = normalize(d.artist.name ?? '');
+      const [creditAlbums, artistSongs] = await Promise.all([
+        listCreditArtistAlbums(db, nameKey),
+        listCreditArtistSongs(db, nameKey),
+      ]);
+      const albums = mergeById(d.albums, creditAlbums);
       if (!alive) return;
+      setSongs(artistSongs);
       setArtist({ ...d.artist, albumCount: albums.length, album: albums } as ArtistWithAlbumsID3);
       // Presence is the repository's rule (albums present, or a known-empty artist) —
       // never "the row exists", which is true for everything after a list sync.
@@ -254,27 +261,12 @@ export function ArtistDetailScreen() {
   });
 
   /* ---- Derived values ---- */
-  const albums = artist?.album ?? [];
-
-  const sortedAlbums = useMemo(() => {
-    if (albums.length === 0) return albums;
-    return [...albums].sort((a, b) => {
-      const yearA = a.year ?? 0;
-      const yearB = b.year ?? 0;
-      return albumSortDesc ? yearB - yearA : yearA - yearB;
-    });
-  }, [albums, albumSortDesc]);
-
-  const renderAlbumItem = useCallback(
-    ({ item }: { item: AlbumID3 }) => (
-      <View style={styles.albumRowWrap}>
-        <AlbumRow album={item} />
-      </View>
-    ),
-    [],
+  const renderSongItem = useCallback(
+    ({ item }: { item: Child }) => <SongRow song={item} songs={songs} />,
+    [songs],
   );
 
-  const albumKeyExtractor = useCallback((item: AlbumID3) => item.id, []);
+  const songKeyExtractor = useCallback((item: Child) => item.id, []);
 
   const topSongsRenderItem = useCallback(
     ({ item }: { item: Child }) => (
@@ -335,7 +327,7 @@ export function ArtistDetailScreen() {
           <View style={styles.meta}>
             <Ionicons name="disc-outline" size={14} color={colors.primary} />
             <Text style={[styles.metaText, { color: colors.textSecondary }]}>
-              {t('albumCount', { count: artist.albumCount ?? 0 })}
+              {t('songCount', { count: songs.length })}
             </Text>
           </View>
         </View>
@@ -457,29 +449,10 @@ export function ArtistDetailScreen() {
               </View>
             )}
 
-            {/* ---- Albums section header (list items follow in FlashList) ---- */}
-            {albums.length > 0 && (
+            {/* ---- Songs section header (list items follow in FlashList) ---- */}
+            {songs.length > 0 && (
               <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <SectionTitle title={t('albums')} color={colors.label} />
-                  <Pressable
-                    onPress={() => setAlbumSortDesc((prev) => !prev)}
-                    style={({ pressed }) => [
-                      styles.sortButton,
-                      pressed && styles.pressed,
-                    ]}
-                    hitSlop={8}
-                  >
-                    <Ionicons
-                      name={albumSortDesc ? 'arrow-down' : 'arrow-up'}
-                      size={14}
-                      color={colors.primary}
-                    />
-                    <Text style={[styles.sortLabel, { color: colors.textPrimary }]}>
-                      {albumSortDesc ? t('newest') : t('oldest')}
-                    </Text>
-                  </Pressable>
-                </View>
+                <SectionTitle title={t('songs')} color={colors.label} />
               </View>
             )}
           </>
@@ -495,8 +468,7 @@ export function ArtistDetailScreen() {
     bioExpanded,
     topSongs,
     similarArtists,
-    albums.length,
-    albumSortDesc,
+    songs.length,
     colors.textPrimary,
     colors.textSecondary,
     colors.label,
@@ -554,9 +526,9 @@ export function ArtistDetailScreen() {
         <DetailScreenBackground coverArt={artist?.coverArt} isWide={isWide} />
 
         <FlashList
-          data={sortedAlbums}
-          renderItem={renderAlbumItem}
-          keyExtractor={albumKeyExtractor}
+          data={songs}
+          renderItem={renderSongItem}
+          keyExtractor={songKeyExtractor}
           drawDistance={LIST_DRAW_DISTANCE}
           ListHeaderComponent={listHeader}
           onScrollBeginDrag={closeOpenRow}
@@ -684,25 +656,6 @@ const styles = StyleSheet.create({
   },
 
   /* Album list */
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 4,
-    marginBottom: 10,
-    gap: 4,
-  },
-  sortLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  albumRowWrap: {
-    paddingHorizontal: 16,
-  },
 
   /* Horizontal card lists (Top Songs / Similar Artists) */
   horizontalList: {

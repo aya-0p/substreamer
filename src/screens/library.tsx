@@ -23,7 +23,6 @@ type LibrarySegment = 'albums' | 'artists' | 'playlists' | 'songs';
 
 const SEGMENT_KEYS = [
   { key: 'songs', labelKey: 'songs' },
-  { key: 'albums', labelKey: 'albums' },
   { key: 'artists', labelKey: 'artists' },
   { key: 'playlists', labelKey: 'playlists' },
 ] as const;
@@ -37,7 +36,7 @@ export function LibraryScreen() {
   const { colors } = useTheme();
   const isFocused = useIsFocused();
   const headerHeight = searchStore((s) => s.headerHeight);
-  const [activeSegment, setActiveSegment] = useState<LibrarySegment>('albums');
+  const [activeSegment, setActiveSegment] = useState<LibrarySegment>('songs');
 
   // Defer the heavy list render past the tap so switching segments (and the
   // first tab mount) stays responsive on slower devices — the segment control

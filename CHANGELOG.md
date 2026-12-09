@@ -1,5 +1,10 @@
 # Changelog
 
+## [8.1.16] - 2026-12-09
+
+- fix(downloads): run queue items in parallel under a shared transfer cap
+- feat(library): hide the Albums tab and list an artist's songs instead of albums
+
 ## [8.1.15] - 2026-12-09
 
 - fix(ios): build the kana tokenizer locale from NSLocale

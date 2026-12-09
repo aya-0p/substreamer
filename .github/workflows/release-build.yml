@@ -1,0 +1,111 @@
+name: Release Build
+
+# Builds the Android APK and an unsigned iOS IPA for a pushed version tag and
+# attaches them to that tag's GitHub Release (created here if it does not exist yet).
+
+on:
+  push:
+    tags: ['v*']
+
+env:
+  EXPO_USE_PRECOMPILED_MODULES: '0'
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - run: npm ci
+
+      - run: npx expo prebuild --platform android --no-install
+
+      # The Expo template signs the release variant with its debug keystore, so the
+      # APK installs directly but cannot update a Play Store / EAS build.
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease
+
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/substreamer-${GITHUB_REF_NAME}-android.apk"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: android
+          path: dist/*
+
+  ios:
+    name: iOS unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx expo prebuild --platform ios
+
+      - name: Build unsigned archive
+        run: |
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n 1)
+          mkdir -p dist Payload
+          cp -R "$APP" Payload/
+          zip -qry "dist/substreamer-${GITHUB_REF_NAME}-ios-unsigned.ipa" Payload
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ios
+          path: dist/*
+
+  release:
+    name: Attach to GitHub Release
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber

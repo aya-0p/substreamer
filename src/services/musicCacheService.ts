@@ -36,6 +36,7 @@ import {
 import { checkStorageLimit } from './storageService';
 import { beginDownload, clearDownload } from './downloadSpeedTracker';
 import { fetchAlbumDetail, fetchPlaylistDetail } from './detailFetchService';
+import { lyricsStore } from '../store/lyricsStore';
 import { favoritesStore } from '../store/favoritesStore';
 import { storageLimitStore } from '../store/storageLimitStore';
 import {
@@ -1549,6 +1550,12 @@ async function downloadSong(track: Child, workerId: number): Promise<CachedSongM
     // `track` comes along so the `cached_song_*` mirrors (genres, artists,
     // albumArtists, contributors, moods) are rebuilt from the real `Child`.
     musicCacheStore.getState().upsertCachedSong(meta, track);
+
+    // Store the lyrics for offline reading. Fire-and-forget: a missing or failed
+    // lyrics fetch must never affect the song download (fetchLyrics reports its own errors).
+    void lyricsStore.getState().fetchLyrics(track.id, track.artist, track.title).catch(() => {
+      /* lyrics are optional */
+    });
 
     return meta;
   } catch {

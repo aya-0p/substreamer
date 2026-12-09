@@ -355,6 +355,7 @@ import { upsertSongs } from '../../db/repository/songs';
 import { markStarredSongs } from '../../db/repository/favorites';
 import { storageLimitStore } from '../../store/storageLimitStore';
 import { offlineModeStore } from '../../store/offlineModeStore';
+import { lyricsStore } from '../../store/lyricsStore';
 import { playbackSettingsStore } from '../../store/playbackSettingsStore';
 import { checkStorageLimit } from '../storageService';
 import { cacheSongCovers, ensureCached } from '../imageCacheService';
@@ -2604,6 +2605,37 @@ describe('download pipeline', () => {
     const { upsertCachedSong } = require('../../store/persistence/musicCacheTables');
     const call = upsertCachedSong.mock.calls.find((c: any[]) => c[0]?.id === 'rich-1');
     expect(call?.[1]?.contributors).toEqual(richChild.contributors);
+  });
+
+  describe('lyrics on download', () => {
+    const realFetchLyrics = lyricsStore.getState().fetchLyrics;
+    afterEach(() => lyricsStore.setState({ fetchLyrics: realFetchLyrics }));
+
+    async function downloadOne(id: string) {
+      mockFileExists = true;
+      mockFileSize = 5000;
+      mockDownloadFileAsyncWithProgress.mockResolvedValue(undefined);
+      mockFetchPlaylist.mockResolvedValue({
+        id: `pl-${id}`,
+        name: 'L',
+        entry: [makeChild(id, { artist: 'Art', title: 'Ttl' })],
+      });
+      await enqueuePlaylistDownload(`pl-${id}`);
+      await waitForQueueIdle();
+    }
+
+    it('fetches the song lyrics after a successful download', async () => {
+      const fetchLyrics = jest.fn().mockResolvedValue(null);
+      lyricsStore.setState({ fetchLyrics });
+      await downloadOne('lyr-1');
+      expect(fetchLyrics).toHaveBeenCalledWith('lyr-1', 'Art', 'Ttl');
+    });
+
+    it('keeps the download when the lyrics fetch rejects', async () => {
+      lyricsStore.setState({ fetchLyrics: jest.fn().mockRejectedValue(new Error('boom')) });
+      await downloadOne('lyr-2');
+      expect(musicCacheStore.getState().cachedSongs['lyr-2']).toBeDefined();
+    });
   });
 
   it('partial-album: row carries AlbumID3 metadata when album detail is cached', async () => {

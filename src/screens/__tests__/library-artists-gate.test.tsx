@@ -83,3 +83,13 @@ describe('LibraryScreen — the Artists segment under the Downloaded filter', ()
     await waitFor(() => expect(r.queryByTestId('artist-list')).not.toBeNull());
   });
 });
+
+describe('LibraryScreen — segments', () => {
+  it('has no Albums segment and opens on Songs', () => {
+    const r = render(<LibraryScreen />);
+    expect(r.queryByText('Albums')).toBeNull();
+    expect(r.getByText('Songs')).toBeTruthy();
+    expect(r.getByText('Artists')).toBeTruthy();
+    expect(r.getByText('Playlists')).toBeTruthy();
+  });
+});

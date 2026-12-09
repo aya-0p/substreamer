@@ -145,6 +145,14 @@ function getTrackFileExtension(track: Child): string {
 let cacheDir: Directory | null = null;
 let isProcessing = false;
 let processingId = 0;
+/** Queue-item lanes alive in the current `processingId` generation. */
+let activeLanes = 0;
+/** Items a lane has taken but not yet finished — makes the claim synchronous so two
+ *  lanes never pick the same queued item. */
+const claimedQueueIds = new Set<string>();
+/** Song transfers in flight across every lane, capped at `maxConcurrentDownloads`. */
+let activeTransfers = 0;
+const transferWaiters: Array<() => void> = [];
 let offlineSubscription: (() => void) | null = null;
 let appStateSubscription: { remove: () => void } | null = null;
 
@@ -1088,36 +1096,88 @@ function isPausedForOffline(): boolean {
 async function processQueue(): Promise<void> {
   if (isPausedForOffline()) return;
   if (isReidRunning()) return;
-  if (isProcessing) return;
-  isProcessing = true;
-  const myId = ++processingId;
+  if (!isProcessing) {
+    isProcessing = true;
+    processingId++;
+    activeLanes = 0;
+    claimedQueueIds.clear();
+  }
+  const myId = processingId;
 
+  // Top up to one lane per allowed download: an enqueue or a raised setting while lanes
+  // are already running adds the missing ones.
+  const { maxConcurrentDownloads } = musicCacheStore.getState();
+  // The count is fixed up front: a lane with nothing to do finishes (and decrements)
+  // synchronously, which would otherwise keep this loop spawning forever.
+  const toStart = Math.max(0, maxConcurrentDownloads - activeLanes);
+  const lanes: Promise<void>[] = [];
+  for (let i = 0; i < toStart; i++) {
+    activeLanes++;
+    lanes.push(runLane(myId));
+  }
+  await Promise.all(lanes);
+}
+
+/** One lane: claims queued items one after another until none is left. */
+async function runLane(myId: number): Promise<void> {
   try {
     while (true) {
       if (myId !== processingId) return;
       if (checkStorageLimit()) break;
 
       const { downloadQueue } = musicCacheStore.getState();
-      const next = downloadQueue.find((q) => q.status === 'queued');
-      if (!next) break;
-
-      // An enqueue publishes the item to the mirror before its songs reach SQL, and
-      // `downloadItem` reads the payload from there — so claim the item only once the
-      // write it started has landed, or the read finds nothing to download.
-      await whenQueuePayloadWritten(next.queueId);
-      if (myId !== processingId) return;
-      const claimed = musicCacheStore.getState().downloadQueue.find(
-        (q) => q.queueId === next.queueId,
+      const next = downloadQueue.find(
+        (q) => q.status === 'queued' && !claimedQueueIds.has(q.queueId),
       );
-      if (claimed?.status !== 'queued') continue;
+      if (!next) break;
+      claimedQueueIds.add(next.queueId);
 
-      musicCacheStore.getState().updateQueueItem(next.queueId, { status: 'downloading' });
-      await downloadItem(next, myId);
+      try {
+        // An enqueue publishes the item to the mirror before its songs reach SQL, and
+        // `downloadItem` reads the payload from there — so start the item only once the
+        // write it started has landed, or the read finds nothing to download.
+        await whenQueuePayloadWritten(next.queueId);
+        if (myId !== processingId) return;
+        const claimed = musicCacheStore.getState().downloadQueue.find(
+          (q) => q.queueId === next.queueId,
+        );
+        if (claimed?.status !== 'queued') continue;
+
+        musicCacheStore.getState().updateQueueItem(next.queueId, { status: 'downloading' });
+        await downloadItem(next, myId);
+      } finally {
+        if (myId === processingId) claimedQueueIds.delete(next.queueId);
+      }
     }
   } finally {
     if (myId === processingId) {
-      isProcessing = false;
+      activeLanes--;
+      if (activeLanes === 0) isProcessing = false;
     }
+  }
+}
+
+/**
+ * `downloadSong` behind the shared transfer cap. Resolves `undefined` when the
+ * generation moved on or the item left `downloading` while waiting for a slot — the
+ * caller stops without touching the song.
+ */
+async function downloadSongInSlot(
+  song: Child,
+  queueId: string,
+  myId: number,
+): Promise<CachedSongMeta | null | undefined> {
+  while (activeTransfers >= musicCacheStore.getState().maxConcurrentDownloads) {
+    await new Promise<void>((resolve) => transferWaiters.push(resolve));
+  }
+  activeTransfers++;
+  try {
+    const item = musicCacheStore.getState().downloadQueue.find((q) => q.queueId === queueId);
+    if (myId !== processingId || item?.status !== 'downloading') return undefined;
+    return await downloadSong(song, myId);
+  } finally {
+    activeTransfers--;
+    transferWaiters.shift()?.();
   }
 }
 
@@ -1375,8 +1435,12 @@ async function downloadItem(queueItem: DownloadQueueItem, myId: number): Promise
         // Halted by the re-key: write nothing more under the old ids. (An offline toggle
         // also moves `processingId`; a song finished then is kept, as before.)
         const halted = (): boolean => myId !== processingId && isReidRunning();
-        let result = await downloadSong(song, myId);
-        if (!result && !halted()) result = await downloadSong(song, myId);
+        let result = await downloadSongInSlot(song, queueItem.queueId, myId);
+        if (result === undefined) return;
+        if (!result && !halted()) {
+          result = await downloadSongInSlot(song, queueItem.queueId, myId);
+          if (result === undefined) return;
+        }
         if (halted()) return;
         if (result) {
           itemSongsForCommit.set(song.id, result);

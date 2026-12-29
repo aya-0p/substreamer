@@ -16,8 +16,8 @@ import { offlineModeStore } from '../store/offlineModeStore';
 import { pendingScrobbleStore } from '../store/pendingScrobbleStore';
 import { scrobbleExclusionStore } from '../store/scrobbleExclusionStore';
 import { applyLocalPlay } from './playStatsService';
-import { shouldHoldScrobbles } from './navidromeReid/reidMarker';
-import { getApi, type Child } from './subsonicService';
+import { shouldBlockLibraryWrites, shouldHoldScrobbles } from './navidromeReid/reidMarker';
+import { getApi, getApiUnchecked, type Child } from './subsonicService';
 
 /**
  * Hook invoked at the end of a scrobble batch when at least one submission
@@ -58,6 +58,24 @@ function isExcluded(song: Child, playlistId?: string): boolean {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Offline gate                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The client to scrobble with, or null when scrobbles must stay queued.
+ *
+ * The server's version is not probed in offline mode, so a Navidrome server that may have
+ * changed its song ids since we last heard from it is held for: it answers OK to a
+ * scrobble under an id it no longer knows, which would lose the play.
+ */
+function getScrobbleApi(): ReturnType<typeof getApi> {
+  const { offlineMode, scrobbleWhileOffline } = offlineModeStore.getState();
+  if (!offlineMode) return getApi();
+  if (!scrobbleWhileOffline || shouldBlockLibraryWrites()) return null;
+  return getApiUnchecked();
+}
+
+/* ------------------------------------------------------------------ */
 /*  Public API                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -87,9 +105,12 @@ export function initScrobbleService(): void {
     processScrobbles();
   });
 
-  // Flush the pending queue when the user leaves offline mode.
+  // Flush the pending queue when the user leaves offline mode or allows scrobbling in it.
   offlineModeStore.subscribe((state, prev) => {
-    if (prev.offlineMode && !state.offlineMode) {
+    if (
+      (prev.offlineMode && !state.offlineMode) ||
+      (!prev.scrobbleWhileOffline && state.scrobbleWhileOffline)
+    ) {
       processScrobbles();
     }
   });
@@ -102,7 +123,7 @@ export function initScrobbleService(): void {
  */
 export async function sendNowPlaying(song: Child, playlistId?: string): Promise<void> {
   if (isExcluded(song, playlistId)) return;
-  const api = getApi();
+  const api = getScrobbleApi();
   if (!api) return;
   try {
     await api.scrobble({ id: song.id, submission: false });
@@ -164,7 +185,7 @@ async function runScrobblePass(): Promise<void> {
   // row is deleted. Listening history has no server copy.
   if (shouldHoldScrobbles()) return;
   try {
-    const api = getApi();
+    const api = getScrobbleApi();
     if (!api) return;
 
     // Snapshot the queue – iterate over a copy so mutations don't

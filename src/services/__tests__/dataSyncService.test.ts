@@ -428,6 +428,12 @@ describe('dataSyncService — pass-through invocations', () => {
     expect(mockRefreshAll).not.toHaveBeenCalled();
   });
 
+  it('onScrobbleCompleted leaves the lists alone in offline mode', async () => {
+    offlineState.offline = true;
+    await onScrobbleCompleted();
+    expect(mockRefreshRecentlyPlayed).not.toHaveBeenCalled();
+  });
+
   it('onStartup fires immediate chain when online', async () => {
     await onStartup();
     await new Promise((r) => setImmediate(r));

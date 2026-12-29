@@ -580,9 +580,10 @@ async function fetchSongsForAlbums(ids: readonly string[]): Promise<void> {
 /**
  * Called once per successful scrobble batch (anySucceeded === true). Refreshes
  * the recently-played section only — preserves the current narrow behavior
- * of scrobbleService.
+ * of scrobbleService. No-op offline, where the list reads as empty and would blank the row.
  */
 export async function onScrobbleCompleted(): Promise<void> {
+  if (offlineModeStore.getState().offlineMode) return;
   await albumListsStore.getState().refreshRecentlyPlayed();
 }
 

@@ -269,6 +269,8 @@
   "downloadFormat": "ダウンロード形式",
   "offlineMode": "オフラインモード",
   "offlineModeHint": "有効にすると、ダウンロードしたコンテンツのみが利用可能になります。検索はキャッシュしたデータに対して端末内で処理されます。",
+  "scrobbleWhileOffline": "オフラインモード中もScrobbleを送信",
+  "scrobbleWhileOfflineHint": "オフラインモード中もScrobbleだけをサーバーに送信します。その他の通信は行いません。",
   "showInFilterBar": "絞り込みに表示",
   "showInFilterBarHint": "絞り込みにオフライン切替ボタンを表示すると、すばやくアクセスできます。",
   "autoOffline": "自動オフライン設定",

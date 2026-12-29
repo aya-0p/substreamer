@@ -314,6 +314,8 @@
   "downloadFormat": "Download format",
   "offlineMode": "Offline Mode",
   "offlineModeHint": "When enabled, only downloaded content is available. Searches are performed locally against cached content.",
+  "scrobbleWhileOffline": "Scrobble in Offline Mode",
+  "scrobbleWhileOfflineHint": "Keep sending scrobbles to your server while offline mode is on. Nothing else uses the network.",
   "showInFilterBar": "Show in Filter Bar",
   "showInFilterBarHint": "Display the offline mode toggle in the filter bar for quick access.",
   "autoOffline": "Auto Offline",

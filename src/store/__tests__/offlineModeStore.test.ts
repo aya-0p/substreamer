@@ -17,7 +17,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  offlineModeStore.setState({ offlineMode: false, showInFilterBar: true });
+  offlineModeStore.setState({ offlineMode: false, showInFilterBar: true, scrobbleWhileOffline: false });
   filterBarStore.setState({ downloadedOnly: false });
 });
 
@@ -41,6 +41,21 @@ describe('offlineModeStore', () => {
   it('setShowInFilterBar updates state', () => {
     offlineModeStore.getState().setShowInFilterBar(false);
     expect(offlineModeStore.getState().showInFilterBar).toBe(false);
+  });
+
+  it('does not scrobble while offline unless asked to', () => {
+    expect(offlineModeStore.getInitialState().scrobbleWhileOffline).toBe(false);
+  });
+
+  it('setScrobbleWhileOffline updates state and is persisted', () => {
+    offlineModeStore.getState().setScrobbleWhileOffline(true);
+    expect(offlineModeStore.getState().scrobbleWhileOffline).toBe(true);
+    const { partialize } = offlineModeStore.persist.getOptions();
+    expect(partialize?.(offlineModeStore.getState())).toEqual({
+      offlineMode: false,
+      showInFilterBar: true,
+      scrobbleWhileOffline: true,
+    });
   });
 
   it('syncs downloadedOnly in filterBarStore when offlineMode changes', () => {

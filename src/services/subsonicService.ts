@@ -149,7 +149,8 @@ function throwIfSubsonicFailure(
 /**
  * Return the cached SubsonicAPI instance without checking offline mode.
  * Used by the connectivity service which must ping the server regardless
- * of offline state to detect when it becomes reachable again.
+ * of offline state to detect when it becomes reachable again, and by the
+ * scrobble service when the user allows scrobbling in offline mode.
  */
 export function getApiUnchecked(): SubsonicAPI | null {
   const { isLoggedIn, serverUrl, username, password, legacyAuth } = authStore.getState();

@@ -6,10 +6,13 @@ import { kvStorage } from './persistence';
 interface OfflineModeState {
   offlineMode: boolean;
   showInFilterBar: boolean;
+  /** Scrobbles still reach the server while offline mode is on; nothing else does. */
+  scrobbleWhileOffline: boolean;
 
   toggleOfflineMode: () => void;
   setOfflineMode: (value: boolean) => void;
   setShowInFilterBar: (show: boolean) => void;
+  setScrobbleWhileOffline: (value: boolean) => void;
 }
 
 const PERSIST_KEY = 'substreamer-offline-mode';
@@ -19,10 +22,12 @@ export const offlineModeStore = create<OfflineModeState>()(
     (set) => ({
       offlineMode: false,
       showInFilterBar: true,
+      scrobbleWhileOffline: false,
 
       toggleOfflineMode: () => set((s) => ({ offlineMode: !s.offlineMode })),
       setOfflineMode: (offlineMode) => set({ offlineMode }),
       setShowInFilterBar: (showInFilterBar) => set({ showInFilterBar }),
+      setScrobbleWhileOffline: (scrobbleWhileOffline) => set({ scrobbleWhileOffline }),
     }),
     {
       name: PERSIST_KEY,
@@ -30,6 +35,7 @@ export const offlineModeStore = create<OfflineModeState>()(
       partialize: (state) => ({
         offlineMode: state.offlineMode,
         showInFilterBar: state.showInFilterBar,
+        scrobbleWhileOffline: state.scrobbleWhileOffline,
       }),
     }
   )

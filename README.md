@@ -44,7 +44,7 @@
 
 **Ratings & Favorites** — 5-star ratings for songs, albums, artists (server support dependant), star albums, artists, and songs, dedicated favorites view with filtering, download favorites and keep them in sync with new changes.
 
-**Scrobbling** — Automatic scrobble submission to your server with offline support. Scrobbles are queued locally when offline and submitted automatically when you reconnect.
+**Scrobbling** — Automatic scrobble submission to your server with offline support. Scrobbles are queued locally when offline and submitted automatically when you reconnect. An optional setting keeps scrobbles going to your server while offline mode is on.
 
 **Listening Analytics** — Listening history, activity heatmaps, top artists, albums, and songs by play count, most active hours, listening streaks
 

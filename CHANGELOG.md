@@ -1,5 +1,9 @@
 # Changelog
 
+## [8.1.18] - 2026-12-29
+
+- feat: add a setting to scrobble in offline mode
+
 ## [8.1.17] - 2026-12-10
 
 - feat: show and play songs instead of albums on cards and rows, count songs per artist

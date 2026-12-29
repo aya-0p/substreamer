@@ -27,6 +27,8 @@ export function OfflineCard() {
   const toggleOfflineMode = offlineModeStore((s) => s.toggleOfflineMode);
   const showInFilterBar = offlineModeStore((s) => s.showInFilterBar);
   const setShowInFilterBar = offlineModeStore((s) => s.setShowInFilterBar);
+  const scrobbleWhileOffline = offlineModeStore((s) => s.scrobbleWhileOffline);
+  const setScrobbleWhileOffline = offlineModeStore((s) => s.setScrobbleWhileOffline);
 
   const autoEnabled = autoOfflineStore((s) => s.enabled);
   const autoMode = autoOfflineStore((s) => s.mode);
@@ -178,6 +180,17 @@ export function OfflineCard() {
               <Switch
                 value={offlineMode}
                 onValueChange={toggleOfflineMode}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            }
+          />
+          <SettingsRow
+            label={t('scrobbleWhileOffline')}
+            hint={t('scrobbleWhileOfflineHint')}
+            right={
+              <Switch
+                value={scrobbleWhileOffline}
+                onValueChange={setScrobbleWhileOffline}
                 trackColor={{ false: colors.border, true: colors.primary }}
               />
             }

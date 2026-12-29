@@ -1,8 +1,10 @@
 jest.mock('../subsonicService');
 let mockHoldScrobbles = false;
+let mockBlockLibraryWrites = false;
 jest.mock('../navidromeReid/reidMarker', () => ({
   ...jest.requireActual('../navidromeReid/reidMarker'),
   shouldHoldScrobbles: () => mockHoldScrobbles,
+  shouldBlockLibraryWrites: () => mockBlockLibraryWrites,
 }));
 jest.mock('../../store/persistence/kvStorage', () => require('../../store/persistence/__mocks__/kvStorage'));
 jest.mock('../../store/albumListsStore', () => ({
@@ -20,9 +22,10 @@ jest.mock('../playStatsService', () => ({
 
 import { completedScrobbleStore } from '../../store/completedScrobbleStore';
 import { musicCacheStore } from '../../store/musicCacheStore';
+import { offlineModeStore } from '../../store/offlineModeStore';
 import { pendingScrobbleStore } from '../../store/pendingScrobbleStore';
 import { scrobbleExclusionStore } from '../../store/scrobbleExclusionStore';
-import { getApi } from '../subsonicService';
+import { getApi, getApiUnchecked } from '../subsonicService';
 import { getDb } from '../../store/persistence/db';
 import {
   addCompletedScrobble,
@@ -30,6 +33,7 @@ import {
 } from '../scrobbleService';
 
 const mockGetApi = getApi as jest.Mock;
+const mockGetApiUnchecked = getApiUnchecked as jest.Mock;
 
 beforeEach(() => {
   // The completed dedup is now SQL-backed, so reset the actual table (not just
@@ -39,9 +43,12 @@ beforeEach(() => {
   completedScrobbleStore.setState({ recentScrobbles: [], stats: { totalPlays: 0, totalListeningSeconds: 0, uniqueArtists: {} } });
   scrobbleExclusionStore.setState({ excludedAlbums: {}, excludedArtists: {}, excludedPlaylists: {} });
   musicCacheStore.setState({ cachedSongs: {} } as any);
+  offlineModeStore.setState({ offlineMode: false, scrobbleWhileOffline: false });
   mockGetApi.mockReturnValue(null);
+  mockGetApiUnchecked.mockReturnValue(null);
   mockApplyLocalPlay.mockClear();
   mockHoldScrobbles = false;
+  mockBlockLibraryWrites = false;
 });
 
 describe('addCompletedScrobble', () => {
@@ -332,6 +339,59 @@ describe('processScrobbles (via addCompletedScrobble)', () => {
   });
 });
 
+describe('scrobbling in offline mode', () => {
+  const song = { id: 's1', title: 'Song', artist: 'A' } as any;
+  let mockScrobble: jest.Mock;
+
+  beforeEach(() => {
+    mockScrobble = jest.fn().mockResolvedValue(undefined);
+    // Offline, the gated client is null and only the unchecked one exists.
+    mockGetApiUnchecked.mockReturnValue({ scrobble: mockScrobble });
+    offlineModeStore.setState({ offlineMode: true, scrobbleWhileOffline: true });
+  });
+
+  it('submits a finished play when the setting is on', async () => {
+    await addCompletedScrobble(song);
+    expect(mockScrobble).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 's1', submission: true }),
+    );
+    expect(pendingScrobbleStore.getState().pendingScrobbles).toHaveLength(0);
+    expect(completedScrobbleStore.getState().recentScrobbles).toHaveLength(1);
+  });
+
+  it('sends now playing when the setting is on', async () => {
+    await sendNowPlaying(song);
+    expect(mockScrobble).toHaveBeenCalledWith({ id: 's1', submission: false });
+  });
+
+  it('sends nothing and keeps the play queued when the setting is off', async () => {
+    offlineModeStore.setState({ scrobbleWhileOffline: false });
+    await sendNowPlaying(song);
+    await addCompletedScrobble(song);
+    expect(mockScrobble).not.toHaveBeenCalled();
+    expect(pendingScrobbleStore.getState().pendingScrobbles).toHaveLength(1);
+  });
+
+  it('keeps the play queued when the server cannot be reached', async () => {
+    mockScrobble.mockRejectedValue(new Error('Network request failed'));
+    await addCompletedScrobble(song);
+    expect(pendingScrobbleStore.getState().pendingScrobbles).toHaveLength(1);
+  });
+
+  it('keeps the play queued while the server may have changed its song ids', async () => {
+    mockBlockLibraryWrites = true;
+    await addCompletedScrobble(song);
+    expect(mockScrobble).not.toHaveBeenCalled();
+    expect(pendingScrobbleStore.getState().pendingScrobbles).toHaveLength(1);
+  });
+
+  it('never uses the unchecked client online', async () => {
+    offlineModeStore.setState({ offlineMode: false });
+    await addCompletedScrobble(song);
+    expect(mockScrobble).not.toHaveBeenCalled();
+  });
+});
+
 describe('initScrobbleService', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -458,6 +518,37 @@ describe('initScrobbleService', () => {
 
     expect(mockScrobble).toHaveBeenCalledWith(
       expect.objectContaining({ id: 's3', submission: true }),
+    );
+  });
+
+  it('flushes pending queue when scrobbling is allowed in offline mode', async () => {
+    jest.resetModules();
+
+    const { pendingScrobbleStore: ps } = require('../../store/pendingScrobbleStore');
+    const { getApiUnchecked: gau } = require('../subsonicService');
+    const { offlineModeStore: oms } = require('../../store/offlineModeStore');
+    const { initScrobbleService: init } = require('../scrobbleService');
+
+    oms.setState({ offlineMode: true, scrobbleWhileOffline: false });
+    ps.setState({
+      pendingScrobbles: [{
+        id: 'allowed-1',
+        song: { id: 's5', title: 'Song5', artist: 'E' },
+        time: Date.now(),
+      }],
+    });
+    const mockScrobble = jest.fn().mockResolvedValue(undefined);
+    (gau as jest.Mock).mockReturnValue({ scrobble: mockScrobble });
+
+    init();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockScrobble).not.toHaveBeenCalled();
+
+    oms.getState().setScrobbleWhileOffline(true);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(mockScrobble).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 's5', submission: true }),
     );
   });
 
